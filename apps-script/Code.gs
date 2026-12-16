@@ -67,7 +67,7 @@ const CONFIG = {
   }
 };
 
-const SCRIPT_VERSION = '2026-12-16d';   // shown by ?action=health so you can tell which version is deployed
+const SCRIPT_VERSION = '2026-12-17a';   // shown by ?action=health so you can tell which version is deployed
 const SYNC_BUDGET_MS = 240000;          // a sync run stops after 4 minutes; the next run carries on
 const BACKUP_KEEP = 7;                  // daily "Backup yyyy-MM-dd" copies of the Tasks tab that are kept
 const LOG_KEEP = 300;                   // rows kept in the Sync log / Audit log tabs
@@ -106,6 +106,9 @@ function doGet(e) {
   const action = (e && e.parameter && e.parameter.action) || 'tasks';
   try {
     if (action === 'ping') return json_({ ok: true, time: new Date().toISOString() });
+    if (action === 'whoami') return json_(whoami_(e));
+    const gate = accessCheck_(e, action);                                     // everything below needs a Google sign-in on the marketing list (once setAccess() has been run)
+    if (!gate.ok) return json_({ ok: false, code: gate.code, error: gate.error });
     if (action === 'calendar') return json_({ ok: true, events: calendarRows_(), serverTime: new Date().toISOString() });
     if (action === 'designer') return json_({ ok: true, rows: designerFeed_(), serverTime: new Date().toISOString() });
     if (action === 'health') return json_(healthReport_(false));
@@ -1132,6 +1135,7 @@ function healthReport_(detail) {
     const hs = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
     if (hs.indexOf('onTasksEdit') < 0 || hs.indexOf('onDesignerEdit') < 0) throw new Error('not installed - run installEditSync()');
   });
+  run('Access control: only the marketing list sees the data (run setAccess)', function () { if (!accessConfig_()) throw new Error('NOT set up - the feeds are public. Run setAccess()'); return accessConfig_().emails.length + ' people allowed'; });
   run('Lead file readable (KPI + lead tracking)', function () { const t = perfTable_(PERF_CFG.LEADS_SHEET_ID, PERF_CFG.LEADS_TAB); return t.rows.length + ' rows'; });
   run('Email automation / Facebook lead file readable', function () { const t = perfTable_(PERF_CFG.EMAIL_SHEET_ID, 'Meta Sources'); return t.rows.length + ' Facebook lead rows'; });
   run('E-commerce tracker readable', function () { const t = perfTable_(PERF_CFG.ECOM_SHEET_ID, 'Promotions'); return t.rows.length + ' promotion rows'; });
@@ -1748,4 +1752,69 @@ function perfAction_(action, p) {
   if (action === 'ecom') return perfCached_('ecom', 30, ecomReport_);
   if (action === 'shopee') return perfCached_('shopee', 30, shopeeFeed_);
   return null;
+}
+
+
+/* ================= Access control: Google sign-in, marketing list only =================
+   The dashboard sends the visitor's Google ID token with every data request (?idToken=...).
+   The script checks it with Google, then checks the e-mail against the allow list kept in Script Properties
+   (never in the code, because this file is in a public repository). Visitors who are not on the list get nothing
+   except the Request form, which stays public (it posts to doPost, not to these feeds).
+   Until setAccess() has been run nothing changes: the feeds stay open, and ?action=health shows a failed check. */
+const ACCESS_PROTECTED = { tasks: 1, designer: 1, calendar: 1, leads: 1, fbleads: 1, ecom: 1, shopee: 1 };
+
+/** Run once from the Apps Script editor. Paste your values below IN THE EDITOR ONLY, and do not commit them. */
+function setAccess() {
+  const CLIENT_ID = '';        // the OAuth "Web application" client ID from Google Cloud, ends with .apps.googleusercontent.com
+  const EMAILS = [];           // e.g. ['name@yourcompany.com', ...] the marketing team members
+  const ids = String(CLIENT_ID).trim(), list = EMAILS.map(function (x) { return String(x).trim().toLowerCase(); }).filter(Boolean);
+  if (!/\.apps\.googleusercontent\.com$/.test(ids)) throw new Error('Paste the OAuth client ID into CLIENT_ID first');
+  if (!list.length) throw new Error('Paste at least one e-mail into EMAILS first');
+  PropertiesService.getScriptProperties().setProperties({ GOOGLE_CLIENT_ID: ids, ACCESS_EMAILS: list.join(',') });
+  Logger.log('Access control ON: ' + list.length + ' people can see the data. Everyone else sees only the Request form.');
+}
+/** Turns access control off again (the feeds become public). */
+function clearAccess() {
+  const p = PropertiesService.getScriptProperties(); p.deleteProperty('GOOGLE_CLIENT_ID'); p.deleteProperty('ACCESS_EMAILS');
+  Logger.log('Access control OFF.');
+}
+function accessConfig_() {
+  const p = PropertiesService.getScriptProperties(), id = p.getProperty('GOOGLE_CLIENT_ID'), list = p.getProperty('ACCESS_EMAILS');
+  if (!id || !list) return null;
+  const emails = String(list).toLowerCase().split(/[\s,;]+/).filter(Boolean);
+  return emails.length ? { clientId: id, emails: emails } : null;
+}
+/** Returns the verified, lower-cased e-mail of a Google ID token, or '' when it is missing, forged, expired or issued for another app. */
+function verifyIdToken_(token, cfg) {
+  token = String(token || '').trim();
+  if (!token || token.length > 4096) return '';
+  const cacheKey = 'idt:' + Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+  const cache = CacheService.getScriptCache(), hit = cache.get(cacheKey);
+  if (hit) { try { const h = JSON.parse(hit); if (h.exp * 1000 > Date.now() + 5000) return h.email; } catch (_) {} }
+  let j;
+  try {
+    const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(token), { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) return '';
+    j = JSON.parse(res.getContentText());
+  } catch (_) { return ''; }
+  const exp = Number(j.exp) || 0, okIss = j.iss === 'accounts.google.com' || j.iss === 'https://accounts.google.com';
+  if (j.aud !== cfg.clientId || !okIss || String(j.email_verified) !== 'true' || !j.email || exp * 1000 <= Date.now() + 5000) return '';
+  const email = String(j.email).toLowerCase();
+  cache.put(cacheKey, JSON.stringify({ email: email, exp: exp }), Math.max(60, Math.min(600, exp - Math.floor(Date.now() / 1000))));
+  return email;
+}
+function accessCheck_(e, action) {
+  const cfg = accessConfig_();
+  if (!cfg || !ACCESS_PROTECTED[action]) return { ok: true };
+  const email = verifyIdToken_(e && e.parameter && e.parameter.idToken, cfg);
+  if (!email) return { ok: false, code: 'AUTH', error: 'Sign in with your Google account' };
+  if (cfg.emails.indexOf(email) < 0) return { ok: false, code: 'FORBIDDEN', error: 'This account is not on the marketing access list' };
+  return { ok: true, email: email };
+}
+/** Tells the dashboard whether the signed-in visitor may see the data. Returns only the visitor's own e-mail. */
+function whoami_(e) {
+  const cfg = accessConfig_();
+  if (!cfg) return { ok: true, configured: false, allowed: false };
+  const email = verifyIdToken_(e && e.parameter && e.parameter.idToken, cfg), allowed = !!email && cfg.emails.indexOf(email) >= 0;
+  return { ok: true, configured: true, allowed: allowed, email: allowed ? email : '' };
 }

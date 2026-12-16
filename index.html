@@ -47,6 +47,39 @@ h2 .sub{font-weight:400;margin-left:6px}
 .stat .h{font-size:12px;color:var(--muted);margin-top:2px}
 .stat.late .n{color:var(--late)}
 .note{font-size:12px;color:var(--muted);margin-top:8px}
+/* Design drive */
+.dd-cards{cursor:pointer}
+.dd-cards .card{transition:border-color .15s}
+.dd-cards:hover .card,.dd-cards:focus-visible .card{border-color:var(--brand)}
+.dv-top input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--bg);color:var(--ink)}
+.dv-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.dv-chips button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:4px 11px;font:inherit;font-size:13px;cursor:pointer}
+.dv-chips button.on{background:var(--brand);border-color:var(--brand);color:var(--on-brand,#fff)}
+.dv-quick{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.dv-quick h3{margin:0 0 6px;font-size:14px}
+.dv-quick a,.dv-tbl a{display:block;cursor:pointer;font-size:13px;padding:2px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}
+.dv-quick a:hover,.dv-tbl a:hover{text-decoration:underline}
+.dv-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.dv-tbl th,.dv-tbl td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.dv-tbl th{color:var(--muted);font-weight:600;font-size:12px}
+.dv-tbl td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dv-tree{padding:6px 0}
+.dv-row{display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:6px;font-size:13.5px}
+.dv-row:hover{background:var(--bg)}
+.dv-row.flash{background:var(--brand-soft)}
+.dv-tw{width:16px;flex:none;text-align:center;color:var(--muted);cursor:pointer;user-select:none}
+.dv-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.dv-dir>.dv-nm{font-weight:600}
+.dv-meta{color:var(--muted);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dv-types{color:var(--muted);font-size:11.5px;white-space:nowrap;width:210px;overflow:hidden;text-overflow:ellipsis}
+.dv-cp{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;padding:1px 8px;font:inherit;font-size:11.5px;cursor:pointer;flex:none}
+.dv-cp:hover{border-color:var(--brand);color:var(--brand)}
+.dv-kids{margin-left:18px;border-left:1px dotted var(--line)}
+.dv-more{padding:3px 10px 3px 34px;color:var(--brand);cursor:pointer;font-size:12.5px}
+.dv-path{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dv-res h3{font-size:13px;color:var(--muted);margin:14px 0 6px}
+#tab-drive mark{background:#fff3b0;color:#15181d;padding:0}
+@media (max-width:800px){.dv-types{display:none}}
 .btn[hidden],#tabs button[hidden],#rqAside[hidden],.source-line[hidden]{display:none!important}
 .auth-box{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:#fff}
 .auth-box .who{background:rgba(255,255,255,.16);border-radius:99px;padding:5px 10px}
@@ -453,6 +486,7 @@ h2{color:var(--navy);font-family:"Playfair Display","Noto Sans Thai",serif;font-
     <button data-tab="request">Request work</button>
     <button data-tab="adhoc">Ad-hoc impact</button>
     <button data-tab="performance">Performance</button>
+    <button data-tab="drive">Design drive</button>
   </nav>
 
   <section id="tab-overview">
@@ -477,14 +511,15 @@ h2{color:var(--navy);font-family:"Playfair Display","Noto Sans Thai",serif;font-
         <div class="card feed" id="feed"></div>
       </div>
     </div>
-    <div class="section-head"><h2>Design drive storage</h2><span class="sub">Snapshot from 16 Dec 2026</span></div>
-    <div class="grid stats" id="designDrive">
+    <div class="section-head"><h2>Design drive storage</h2><span class="sub" id="ddWhen">Snapshot from 16 Dec 2026</span></div>
+    <div class="grid stats dd-cards" id="designDrive" data-goto="drive" role="link" tabindex="0" title="Open the Design drive table of contents">
       <div class="card stat late"><div class="n">341 GB</div><div class="l">Free space left</div><div class="h">of 1,800 GB · 81% full</div>
         <div class="bar" role="img" aria-label="81% of the disk is used" style="margin-top:8px"><i style="width:81%;background:var(--review)"></i></div></div>
       <div class="card stat"><div class="n">1,435 GB</div><div class="l">Design folder</div><div class="h">98% of the used space</div></div>
       <div class="card stat"><div class="n">85,354</div><div class="l">Files</div><div class="h">in 9,911 folders</div></div>
-      <div class="card stat"><div class="n">860 GB</div><div class="l">Biggest: 01 BAGS</div><div class="h">TELL TO TAKE 386 GB · T&amp;A 21 GB</div></div>
+      <div class="card stat"><div class="n">923 GB</div><div class="l">Biggest: 01 BAGS</div><div class="h">03 TELL TO TAKE 414 GB · 02 T&amp;A 23 GB</div></div>
     </div>
+    <div class="btns" style="margin-top:10px"><button class="btn primary" type="button" data-goto="drive">Open the table of contents →</button></div>
     <div class="section-head"><h2>Connected sheets</h2><span class="sub">Where every number comes from · live status</span></div>
     <div class="card" id="sources"></div>
     <div class="section-head"><h2>Coming up</h2><span class="sub">Due in the next 7 days</span></div>
@@ -556,6 +591,16 @@ h2{color:var(--navy);font-family:"Playfair Display","Noto Sans Thai",serif;font-
 
   <section id="tab-scorecard" class="hidden">
     <div id="sc"></div>
+  </section>
+
+  <section id="tab-drive" class="hidden">
+    <div class="section-head" style="margin-top:0"><h2>Design drive – table of contents</h2><span class="sub" id="dvWhen"></span></div>
+    <div class="card dv-top">
+      <input id="dvQ" type="search" placeholder="Search any folder or file name… (e.g. logo, HDPE, ThaiFex, ใบมีด)" autocomplete="off" aria-label="Search the Design drive">
+      <div class="dv-chips" id="dvChips"></div>
+      <div class="note">To open a folder: click Copy path, then in File Explorer press Ctrl+L, paste with Ctrl+V and press Enter. Works on the office network.</div>
+    </div>
+    <div id="dvBody"><div class="card empty" id="dvMsg">Loading the table of contents…</div></div>
   </section>
 
   <section id="tab-performance" class="hidden">
@@ -4631,6 +4676,26 @@ const TH = {
   "Design folder": "โฟลเดอร์ Design", "98% of the used space": "98% ของพื้นที่ที่ใช้อยู่",
   "Files": "ไฟล์", "in 9,911 folders": "ใน 9,911 โฟลเดอร์",
   "Biggest: 01 BAGS": "ใหญ่สุด: 01 BAGS",
+  "Design drive": "ไดรฟ์ Design", "Open the table of contents →": "เปิดสารบัญ →", "Design drive – table of contents": "ไดรฟ์ Design – สารบัญ",
+  "Search any folder or file name… (e.g. logo, HDPE, ThaiFex, ใบมีด)": "ค้นหาชื่อโฟลเดอร์หรือไฟล์… (เช่น logo, HDPE, ThaiFex, ใบมีด)",
+  "Search the Design drive": "ค้นหาในไดรฟ์ Design", "Loading the table of contents…": "กำลังโหลดสารบัญ…",
+  "of {t} · {p}% full": "จาก {t} · ใช้ไปแล้ว {p}%", "{p}% of the disk is used": "ใช้พื้นที่ดิสก์ไปแล้ว {p}%", "{p}% of the used space": "{p}% ของพื้นที่ที่ใช้อยู่",
+  "in {n} folders": "ใน {n} โฟลเดอร์", "Biggest: {n}": "ใหญ่สุด: {n}", "Scanned {d} · updates weekly": "สแกนเมื่อ {d} · อัปเดตทุกสัปดาห์",
+  "Scanned {d} · {n} folders · {f} files": "สแกนเมื่อ {d} · {n} โฟลเดอร์ · {f} ไฟล์",
+  "No scan has been uploaded yet. The weekly scan on the office PC fills this in.": "ยังไม่มีข้อมูลสแกน ระบบสแกนรายสัปดาห์บนคอมฯ ที่ออฟฟิศจะเติมข้อมูลให้",
+  "Could not load the table of contents. Try again later.": "โหลดสารบัญไม่สำเร็จ ลองใหม่อีกครั้งภายหลัง",
+  "Copy path": "คัดลอกที่อยู่", "Copied: {p}": "คัดลอกแล้ว: {p}",
+  "All files": "ไฟล์ทั้งหมด", "Images": "รูปภาพ", "Videos": "วิดีโอ", "Design / PDF": "ไฟล์ดีไซน์ / PDF", "Docs": "เอกสาร", "Fonts": "ฟอนต์", "Audio": "เสียง",
+  "images": "รูป", "videos": "วิดีโอ", "design/PDF": "ไฟล์ดีไซน์/PDF", "docs": "เอกสาร", "fonts": "ฟอนต์", "audio": "ไฟล์เสียง", "other": "อื่นๆ",
+  "Quick find": "ค้นหาด่วน", "Where things usually are": "ไฟล์ที่ใช้บ่อยอยู่ตรงไหน", "Main sections": "หมวดหลัก",
+  "Folder": "โฟลเดอร์", "What's inside": "ข้างในมีอะไร", "Size": "ขนาด", "Last update": "อัปเดตล่าสุด",
+  "Browse all folders": "ดูโฟลเดอร์ทั้งหมด", "Collapse all": "ยุบทั้งหมด", "files": "ไฟล์", "Folders": "โฟลเดอร์", "in": "ใน",
+  "Show all {n} files in this folder…": "แสดงไฟล์ทั้งหมด {n} ไฟล์ในโฟลเดอร์นี้…", "showing 200": "แสดง 200 รายการ", "showing 300": "แสดง 300 รายการ",
+  "No folders match.": "ไม่พบโฟลเดอร์ที่ตรงกัน", "No files match.": "ไม่พบไฟล์ที่ตรงกัน",
+  "Last scan {d} ({n} days ago) · the weekly scan may have stopped": "สแกนล่าสุด {d} ({n} วันที่แล้ว) · ระบบสแกนรายสัปดาห์อาจหยุดทำงาน",
+  "This browser is too old to show the table of contents. Please update Chrome, Edge or Safari.": "เบราว์เซอร์นี้เก่าเกินกว่าจะแสดงสารบัญได้ กรุณาอัปเดต Chrome, Edge หรือ Safari",
+  "The table of contents is not set up yet (admin: update the Apps Script and run setupDriveSync).": "สารบัญยังไม่ได้ตั้งค่า (ผู้ดูแล: อัปเดต Apps Script แล้วรัน setupDriveSync)",
+  "To open a folder: click Copy path, then in File Explorer press Ctrl+L, paste with Ctrl+V and press Enter. Works on the office network.": "วิธีเปิดโฟลเดอร์: กด คัดลอกที่อยู่ แล้วไปที่ File Explorer กด Ctrl+L วาง (Ctrl+V) แล้วกด Enter ใช้ได้เมื่อต่อเครือข่ายออฟฟิศ",
   "Coming up": "งานที่กำลังจะถึง", "Due in the next 7 days": "ครบกำหนดภายใน 7 วันข้างหน้า",
   "Open tasks": "งานที่ยังเปิดอยู่", "Google Sheet + designer plan": "Google Sheet + แผนงานดีไซน์",
   "Overdue": "เลยกำหนด", "Open tasks past their due date": "งานที่เลยกำหนดส่งแล้ว",
@@ -5707,7 +5772,7 @@ function applyAccess(){
   if (pb){ pb.hidden = !(ok && SETTINGS.masterPlanUrl); if (SETTINGS.masterPlanUrl) pb.href = SETTINGS.masterPlanUrl; }
   const sl = document.querySelector(".source-line"); if (sl) sl.hidden = !ok;
   renderAuth();
-  if (!ok) showTab("request");
+  if (!ok){ try { dvClear(); } catch (_) {} showTab("request"); }
 }
 function renderAuth(){
   const box = $("#authBox"); if (!box || !gateOn()) { if (box) box.innerHTML = ""; return; }
@@ -5740,7 +5805,7 @@ async function verifyAccess(){
       AUTH.note = j.configured === false ? "Access list not set up yet (admin: run setAccess in the script)" : "This Google account is not on the marketing list"; }
   } catch (_) { AUTH.allowed = false; AUTH.note = "Could not check your access. Try again"; }
   applyAccess();
-  if (AUTH.allowed){ loadSheetTasks(false).then(schedulePoll); loadShopee(); loadCalendar(); if (scActive()) loadScore(true); }
+  if (AUTH.allowed){ loadSheetTasks(false).then(schedulePoll); loadShopee(); loadCalendar(); loadDriveSummary(); if (scActive()) loadScore(true); }
 }
 function onCredential(resp){
   AUTH.token = resp && resp.credential || "";
@@ -6179,6 +6244,8 @@ function setLang(l){
   localize(); fillFilters(); applyStatic();
   buildForm(); restoreForm(snap); renderExtra(); restoreForm(snap); updateAssign();
   renderAll();
+  if (DV.summary) renderDriveCards();
+  if (DV.idx) renderDriveIndex();
   if (lastDone && !$("#rqDone").classList.contains("hidden")) showDone(...lastDone);
 }
 
@@ -6189,12 +6256,162 @@ function showTab(name){
     x.classList.toggle("on", on);
     if (on) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current");
   });
-  ["overview", "scorecard", "projects", "board", "calendar", "request", "adhoc", "performance"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== name));
+  ["overview", "scorecard", "projects", "board", "calendar", "request", "adhoc", "performance", "drive"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== name));
   if (name === "scorecard") { renderScore(); loadScore(false); }
+  if (name === "drive") loadDriveIndex();
   if (name === "request" && location.hash !== "#request") history.replaceState(null, "", "#request");
   else if (name !== "request" && location.hash === "#request") history.replaceState(null, "", location.pathname + location.search);
   window.scrollTo({ top: 0 });
 }
+
+/* ---------- Design drive: storage cards + table of contents ----------
+   An office PC scans the Design share weekly and posts to the Apps Script (drive-sync/).
+   The summary and the gzip-compressed file list come back only for signed-in marketing accounts. */
+const DV = { summary: null, idx: null, loading: null, filter: "all", lowPath: null };
+const DV_KN = { img: "images", vid: "videos", design: "design/PDF", doc: "docs", font: "fonts", audio: "audio", other: "other" };
+const DV_EXT = { img: "jpg jpeg png heic webp gif tif tiff bmp svg raw cr2 arw nef dng", vid: "mov mp4 avi mkv mts m4v wmv mxf", design: "ai psd indd idml eps prproj aep cdr fig xd sketch pdf", doc: "xlsx xls docx doc pptx ppt csv txt msg", font: "ttf otf woff woff2 ttc", audio: "wav mp3 m4a aac aif aiff" };
+const DV_E2K = {}; Object.entries(DV_EXT).forEach(([k, v]) => v.split(" ").forEach(e => DV_E2K[e] = k));
+const dvKind = n => { const i = n.lastIndexOf("."); return i < 0 ? "other" : (DV_E2K[n.slice(i + 1).toLowerCase()] || "other"); };
+const dvIcon = n => ({ img: "🖼️", vid: "🎬", design: "🎨", doc: "📄", font: "🔤", audio: "🔊" })[dvKind(n)] || "📎";
+const dvSize = b => b >= 1e12 ? (b / 1073741824).toLocaleString("en-US", { maximumFractionDigits: 0 }) + " GB" : b >= 1073741824 ? (b / 1073741824).toFixed(1) + " GB" : b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : b >= 1024 ? Math.round(b / 1024) + " KB" : b + " B";
+const dvGB = b => Math.round(b / 1073741824).toLocaleString("en-US") + " GB";
+const dvDate = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString(LANG === "th" ? "th-TH-u-ca-gregory" : "en-GB", { day: "numeric", month: "short", year: "numeric" }); };
+const dvAgeDays = iso => Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+function dvClear(){   // on sign-out: forget the file list so the next person on this browser has to sign in for it
+  DV.summary = null; DV.idx = null; DV.lowPath = null;
+  const b = $("#dvBody"); if (b) b.innerHTML = `<div class="card empty" id="dvMsg">${esc(T("Loading the table of contents…"))}</div>`;
+  const w = $("#dvWhen"); if (w) w.textContent = "";
+}
+
+async function loadDriveSummary(){
+  try {
+    const j = await (await fetch(apiUrlFor("drive"))).json();
+    if (j.ok && j.summary){ DV.summary = j.summary; renderDriveCards(); }
+  } catch (_) {}
+}
+function renderDriveCards(){
+  const s = DV.summary, box = $("#designDrive"); if (!s || !box) return;
+  const used = s.diskTotal - s.diskFree, pct = Math.round(used / s.diskTotal * 100), share = Math.round(s.designBytes / used * 100);
+  const top = s.top || [], big = top[0] || ["", 0], rest = top.slice(1, 3).map(t => `${esc(t[0])} ${dvGB(t[1])}`).join(" · ");
+  box.innerHTML = `
+    <div class="card stat ${pct >= 80 ? "late" : ""}"><div class="n">${dvGB(s.diskFree)}</div><div class="l">${esc(T("Free space left"))}</div><div class="h">${esc(T("of {t} · {p}% full", { t: dvGB(s.diskTotal), p: pct }))}</div>
+      <div class="bar" role="img" aria-label="${esc(T("{p}% of the disk is used", { p: pct }))}" style="margin-top:8px"><i style="width:${pct}%;background:var(${pct >= 90 ? "--late" : pct >= 80 ? "--review" : "--done"})"></i></div></div>
+    <div class="card stat"><div class="n">${dvGB(s.designBytes)}</div><div class="l">${esc(T("Design folder"))}</div><div class="h">${esc(T("{p}% of the used space", { p: share }))}</div></div>
+    <div class="card stat"><div class="n">${num(s.files)}</div><div class="l">${esc(T("Files"))}</div><div class="h">${esc(T("in {n} folders", { n: num(s.folders) }))}</div></div>
+    <div class="card stat"><div class="n">${dvGB(big[1])}</div><div class="l">${esc(T("Biggest: {n}", { n: big[0] }))}</div><div class="h">${rest}</div></div>`;
+  const w = $("#ddWhen"), age = dvAgeDays(s.scannedAt);
+  delete w.dataset.t;                                   // stop the language switch from putting the old snapshot label back
+  w.textContent = age > 9 ? T("Last scan {d} ({n} days ago) · the weekly scan may have stopped", { d: dvDate(s.scannedAt), n: age }) : T("Scanned {d} · updates weekly", { d: dvDate(s.scannedAt) });
+  w.style.color = age > 9 ? "var(--late)" : "";
+}
+
+async function loadDriveIndex(){
+  if (DV.idx) return;
+  if (DV.loading) return DV.loading;
+  const msg = t => { const m = $("#dvMsg"); if (m) m.textContent = T(t); };
+  if (typeof DecompressionStream === "undefined"){ msg("This browser is too old to show the table of contents. Please update Chrome, Edge or Safari."); return; }
+  DV.loading = (async () => {
+    try {
+      const j = await (await fetch(apiUrlFor("driveindex"))).json();
+      if (!j.ok){
+        if (j.code === "AUTH" || j.code === "FORBIDDEN"){ authLost(j.code); return; }
+        msg(j.code === "NOSCAN" ? "No scan has been uploaded yet. The weekly scan on the office PC fills this in."
+          : j.code === "NOGATE" || j.error === "Unknown action" ? "The table of contents is not set up yet (admin: update the Apps Script and run setupDriveSync)."
+          : "Could not load the table of contents. Try again later.");
+        return;
+      }
+      const bin = Uint8Array.from(atob(j.data), c => c.charCodeAt(0));
+      const text = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+      DV.idx = JSON.parse(text);
+      const F = DV.idx.f, rel = dvRel;
+      DV.lowPath = F.map((f, i) => i ? rel(i).join(" › ").toLowerCase() : "");
+      renderDriveIndex();
+    } catch (e) { msg("Could not load the table of contents. Try again later."); }
+    finally { DV.loading = null; }
+  })();
+  return DV.loading;
+}
+function dvRel(i){ const F = DV.idx.f, p = []; while (i > 0){ p.unshift(F[i][0]); i = F[i][1]; } return p; }
+const dvWin = (i, file) => [DV.idx.root, ...dvRel(i), ...(file ? [file] : [])].join("\\");
+const dvTypes = s => s ? s.split(",").map(t => { const [k, v] = t.split(":"); return num(+v) + " " + T(DV_KN[k]); }).join(" · ") : "";
+const dvCopyBtn = p => `<button type="button" class="dv-cp" data-dvcopy="${esc(p)}">${esc(T("Copy path"))}</button>`;
+
+function renderDriveIndex(){
+  const D = DV.idx, F = D.f, C = D.c, g = D.guide || {}, desc = g.desc || {};
+  $("#dvWhen").textContent = T("Scanned {d} · {n} folders · {f} files", { d: dvDate(D.scannedAt), n: num(F.length - 1), f: num(F[0][2]) });
+  const chips = [["all", "All files"], ["img", "Images"], ["vid", "Videos"], ["design", "Design / PDF"], ["doc", "Docs"], ["font", "Fonts"], ["audio", "Audio"]];
+  $("#dvChips").innerHTML = chips.map(([k, l]) => `<button type="button" data-dvk="${k}" class="${DV.filter === k ? "on" : ""}">${esc(T(l))}</button>`).join("");
+  const byPath = {}; for (let i = 1; i < F.length; i++) byPath[dvRel(i).join("\\")] = i;
+  const quick = (Array.isArray(g.quick) ? g.quick : []).map(q => [q[0], [].concat(q[1] || []).map(p => byPath[p]).filter(i => i != null)]).filter(q => q[1].length);   // folders renamed since the guide was written simply drop out
+  $("#dvBody").innerHTML = `<div id="dvRes" class="dv-res" hidden></div><div id="dvHome">
+    ${quick.length ? `<div class="section-head"><h2>${esc(T("Quick find"))}</h2><span class="sub">${esc(T("Where things usually are"))}</span></div>
+    <div class="dv-quick">${quick.map(([t, ids]) => `<div class="card"><h3>${esc(t)}</h3>${ids.map(i => `<a data-dvgo="${i}" title="${esc(dvWin(i))}">${esc(dvRel(i).join(" › "))} <span class="dv-meta">(${num(F[i][2])})</span></a>`).join("")}</div>`).join("")}</div>` : ""}
+    <div class="section-head"><h2>${esc(T("Main sections"))}</h2></div>
+    <div class="card tscroll"><table class="dv-tbl"><thead><tr><th>${esc(T("Folder"))}</th><th>${esc(T("What's inside"))}</th><th style="text-align:right">${esc(T("Files"))}</th><th style="text-align:right">${esc(T("Size"))}</th><th>${esc(T("Last update"))}</th></tr></thead><tbody>
+    ${(C["0"] || []).filter(i => F[i][2] > 0).map(i => `<tr><td><a data-dvgo="${i}">${esc(F[i][0])}</a></td><td>${esc(desc[F[i][0]] || "")}<div class="dv-meta">${dvTypes(F[i][5])}</div></td><td class="n">${num(F[i][2])}</td><td class="n">${dvSize(F[i][3])}</td><td class="dv-meta">${F[i][4]}</td></tr>`).join("")}</tbody></table></div>
+    <div class="section-head"><h2>${esc(T("Browse all folders"))}</h2><button type="button" class="btn" id="dvCollapse">${esc(T("Collapse all"))}</button></div>
+    <div class="card dv-tree" id="dvTree">${(C["0"] || []).map(dvDirRow).join("")}</div></div>`;
+  $("#dvCollapse").onclick = () => { $("#dvTree").innerHTML = (C["0"] || []).map(dvDirRow).join(""); };
+  if ($("#dvQ").value.trim()) dvSearch();
+}
+function dvDirRow(i){
+  const f = DV.idx.f[i], has = (DV.idx.c[i] || []).length || f[6];
+  return `<div class="dv-node" data-i="${i}"><div class="dv-row dv-dir"><span class="dv-tw">${has ? "▸" : ""}</span><span class="dv-nm" title="${esc(dvWin(i))}">📁 ${esc(f[0])}</span><span class="dv-types">${dvTypes(f[5])}</span><span class="dv-meta">${num(f[2])} ${esc(T("files"))} · ${dvSize(f[3])} · ${f[4] || "–"}</span>${dvCopyBtn(dvWin(i))}</div></div>`;
+}
+const dvFileRow = (i, x) => `<div class="dv-row"><span class="dv-tw"></span><span class="dv-nm" title="${esc(x[0])}" style="font-weight:400">${dvIcon(x[0])} ${esc(x[0])}</span><span class="dv-meta">${dvSize(x[1])} · ${x[2]}</span>${dvCopyBtn(dvWin(i, x[0]))}</div>`;
+function dvExpand(node, open){
+  const i = +node.dataset.i, tw = node.querySelector(":scope>.dv-row .dv-tw"); if (!tw.textContent) return;
+  let k = node.querySelector(":scope>.dv-kids");
+  if (open === undefined) open = !k || k.hidden;
+  if (open && !k){
+    k = document.createElement("div"); k.className = "dv-kids";
+    const xs = DV.idx.x[i] || [];
+    k.innerHTML = (DV.idx.c[i] || []).map(dvDirRow).join("") + (xs.length ? `<div class="dv-fl">${xs.slice(0, 30).map(x => dvFileRow(i, x)).join("")}</div>` + (xs.length > 30 ? `<div class="dv-more" data-dvmore="${i}">${esc(T("Show all {n} files in this folder…", { n: num(xs.length) }))}</div>` : "") : "");
+    node.appendChild(k);
+  }
+  if (k) k.hidden = !open; tw.textContent = open ? "▾" : "▸";
+}
+function dvReveal(i){
+  $("#dvQ").value = ""; dvSearch();
+  const chain = []; let j = i; while (j > 0){ chain.unshift(j); j = DV.idx.f[j][1]; }
+  chain.forEach(c => { const n = document.querySelector(`#dvTree .dv-node[data-i="${c}"]`); if (n) dvExpand(n, true); });
+  const n = document.querySelector(`#dvTree .dv-node[data-i="${i}"]`); if (!n) return;
+  const r = n.firstElementChild; r.scrollIntoView({ block: "center" }); r.classList.add("flash"); setTimeout(() => r.classList.remove("flash"), 1800);
+}
+function dvMark(s, q){ const i = s.toLowerCase().indexOf(q); return i < 0 ? esc(s) : esc(s.slice(0, i)) + "<mark>" + esc(s.slice(i, i + q.length)) + "</mark>" + esc(s.slice(i + q.length)); }
+function dvSearch(){
+  if (!DV.idx) return;
+  const q = $("#dvQ").value.trim().toLowerCase(), R = $("#dvRes"), H = $("#dvHome"), F = DV.idx.f, X = DV.idx.x, L = DV.lowPath;
+  if (q.length < 2){ R.hidden = true; H.hidden = false; return; }
+  R.hidden = false; H.hidden = true;
+  const words = q.split(/\s+/), dirs = [];
+  if (DV.filter === "all") for (let i = 1; i < F.length; i++) if (words.every(w => L[i].includes(w))) dirs.push(i);
+  dirs.sort((a, b) => (F[a][0].toLowerCase().includes(words[0]) ? 0 : 1) - (F[b][0].toLowerCase().includes(words[0]) ? 0 : 1) || L[a].length - L[b].length);
+  const fl = []; let fc = 0;
+  for (const k in X){ const i = +k, lp = L[i]; for (const x of X[k]){ const n = x[0].toLowerCase();
+    if (DV.filter !== "all" && dvKind(x[0]) !== DV.filter) continue;
+    if (words.every(w => n.includes(w) || lp.includes(w)) && words.some(w => n.includes(w))){ fc++; if (fl.length < 300) fl.push([i, x]); } } }
+  let h = "";
+  if (DV.filter === "all") h += `<h3>${esc(T("Folders"))} (${num(dirs.length)}${dirs.length > 200 ? ", " + T("showing 200") : ""})</h3><div class="card">` + (dirs.length ? dirs.slice(0, 200).map(i => `<div class="dv-row"><span class="dv-nm" data-dvgo="${i}">📁 ${dvMark(F[i][0], words[0])}<div class="dv-path">${esc(dvRel(i).slice(0, -1).join(" › "))}</div></span><span class="dv-meta">${num(F[i][2])} ${esc(T("files"))} · ${dvSize(F[i][3])}</span>${dvCopyBtn(dvWin(i))}</div>`).join("") : `<div class="dv-meta">${esc(T("No folders match."))}</div>`) + "</div>";
+  h += `<h3>${esc(T("Files"))} (${num(fc)}${fc > 300 ? ", " + T("showing 300") : ""})</h3><div class="card">` + (fl.length ? fl.map(([i, x]) => `<div class="dv-row"><span class="dv-nm" style="font-weight:400">${dvIcon(x[0])} ${dvMark(x[0], words[0])}<div class="dv-path" data-dvgo="${i}" style="cursor:pointer">${esc(T("in"))} ${esc(dvRel(i).join(" › "))}</div></span><span class="dv-meta">${dvSize(x[1])} · ${x[2]}</span>${dvCopyBtn(dvWin(i, x[0]))}</div>`).join("") : `<div class="dv-meta">${esc(T("No files match."))}</div>`) + "</div>";
+  R.innerHTML = h;
+}
+function dvCopy(text){
+  const done = () => toast(T("Copied: {p}", { p: text }));
+  const fb = () => { const a = document.createElement("textarea"); a.value = text; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); done(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fb); else fb();
+}
+let dvTimer;
+document.addEventListener("input", e => { if (e.target.id === "dvQ"){ clearTimeout(dvTimer); dvTimer = setTimeout(dvSearch, 180); } });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "designDrive") showTab("drive"); });
+document.addEventListener("click", e => {
+  if (!e.target.closest("#tab-drive")) return;
+  const cp = e.target.closest("[data-dvcopy]"); if (cp){ dvCopy(cp.dataset.dvcopy); return; }
+  const ch = e.target.closest("[data-dvk]"); if (ch){ DV.filter = ch.dataset.dvk; document.querySelectorAll("#dvChips button").forEach(b => b.classList.toggle("on", b === ch)); dvSearch(); return; }
+  const m = e.target.closest("[data-dvmore]"); if (m){ const i = +m.dataset.dvmore; m.previousElementSibling.innerHTML = DV.idx.x[i].map(x => dvFileRow(i, x)).join(""); m.remove(); return; }
+  const g = e.target.closest("[data-dvgo]"); if (g){ dvReveal(+g.dataset.dvgo); return; }
+  const r = e.target.closest(".dv-row.dv-dir"); if (r && r.closest("#dvTree")) dvExpand(r.parentElement);
+});
 
 /* ---------- Request form ---------- */
 let rqClientId = "";

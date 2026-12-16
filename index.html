@@ -47,6 +47,9 @@ h2 .sub{font-weight:400;margin-left:6px}
 .stat .h{font-size:12px;color:var(--muted);margin-top:2px}
 .stat.late .n{color:var(--late)}
 .note{font-size:12px;color:var(--muted);margin-top:8px}
+#sc .card,#sc .note,#sc .warn,#sc .hbar span{overflow-wrap:anywhere}
+#sc h2{margin:22px 0 10px;font-size:17px}
+#sc select{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
 .warn{background:color-mix(in srgb,var(--review) 12%,transparent);border:1px solid color-mix(in srgb,var(--review) 40%,transparent);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:14px}
 /* workload */
 .wl-row{display:grid;grid-template-columns:170px 1fr 90px;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -436,6 +439,7 @@ h2{color:var(--navy);font-family:"Playfair Display","Noto Sans Thai",serif;font-
 
   <nav class="tabs" id="tabs" aria-label="Dashboard sections">
     <button data-tab="overview" class="on" aria-current="page">Overview</button>
+    <button data-tab="scorecard">Scorecard</button>
     <button data-tab="projects">Projects</button>
     <button data-tab="board">Task board</button>
     <button data-tab="calendar">Calendar</button>
@@ -533,6 +537,10 @@ h2{color:var(--navy);font-family:"Playfair Display","Noto Sans Thai",serif;font-
 
   <section id="tab-adhoc" class="hidden">
     <div id="adhocView"></div>
+  </section>
+
+  <section id="tab-scorecard" class="hidden">
+    <div id="sc"></div>
   </section>
 
   <section id="tab-performance" class="hidden">
@@ -4857,6 +4865,38 @@ Object.assign(TH, {
   "Live from the Shopee Performance Database · loaded {t} Bangkok. Meta, leads and content numbers are still a snapshot from {d}.": "ข้อมูลสดจาก Shopee Performance Database · โหลดเมื่อ {t} น. (เวลาไทย) ส่วน Meta, ลีด และคอนเทนต์ยังเป็นข้อมูล ณ วันที่ {d}",
   "Source: 03_Ads_Performance.": "ที่มา: 03_Ads_Performance", "* Partial month (data so far). Source: 03_Ads_Performance.": "* เดือนนี้ยังไม่ครบ (ข้อมูลถึงปัจจุบัน) · ที่มา: 03_Ads_Performance"
 });
+Object.assign(TH, {
+  "Scorecard": "สกอร์การ์ด", "Performance scorecard": "สกอร์การ์ดผลงานทั้งหมด", "KPI year": "ปี KPI", "Loading…": "กำลังโหลด…", "refreshing…": "กำลังรีเฟรช…",
+  "Live from your Google Sheets · refreshes every minute · updated {t} Bangkok": "ข้อมูลสดจาก Google Sheets · รีเฟรชทุกนาที · อัปเดต {t} น. (เวลาไทย)",
+  "Department KPIs": "KPI ระดับแผนก", "Qualified B2B Leads": "ลีด B2B ที่มีคุณภาพ", "Cost per qualified lead": "ต้นทุนต่อลีดที่มีคุณภาพ (CPL)",
+  "Domestic own-brand sales growth": "การเติบโตยอดขายแบรนด์ตัวเองในประเทศ", "Sales enablement assets": "สื่อสนับสนุนการขาย (Sales Enablement)", "Weighted score": "คะแนนถ่วงน้ำหนัก",
+  "3-point band": "ช่วงที่ได้ 3 คะแนน", "{m} · YTD {y} · avg {a}/mo": "{m} · สะสมปีนี้ {y} · เฉลี่ย {a}/เดือน", "spend {s}": "ค่าใช้จ่าย {s}", "{c}% of the weights have data": "{c}% ของน้ำหนักมีข้อมูลแล้ว",
+  "The {y} KPI period has not started yet. Scores begin in January {y}; the figures below are blank until then.": "ช่วง KPI ปี {y} ยังไม่เริ่ม คะแนนจะเริ่มนับเดือนมกราคม {y} ตัวเลขด้านล่างจึงยังว่าง",
+  "Marketing tracking": "ติดตามการตลาด (Marketing)", "Sales tracking": "ติดตามการขาย (Sales)", "Qualified leads per month (3 points = 70–84)": "ลีดที่มีคุณภาพต่อเดือน (3 คะแนน = 70–84)",
+  "Bar = qualified, figure = qualified / all leads logged. Red = below 50 (1 point).": "แท่ง = ลีดที่มีคุณภาพ ตัวเลข = มีคุณภาพ / ลีดทั้งหมดที่บันทึก สีแดง = ต่ำกว่า 50 (1 คะแนน)",
+  "Leads by source": "ลีดแยกตามแหล่งที่มา", "Lead source is not the contact channel.": "แหล่งที่มาของลีดไม่ใช่ช่องทางติดต่อ", "Why leads were not counted": "เหตุผลที่ลีดไม่ถูกนับ", "Nothing excluded": "ไม่มีรายการที่ถูกตัดออก",
+  "Data accuracy (target ≥95% complete)": "ความถูกต้องของข้อมูล (เป้าหมาย ≥95% ครบถ้วน)", "rows need review": "แถวที่ต้องตรวจสอบ", "No missing fields.": "ไม่มีช่องที่ขาด", "No months to show yet": "ยังไม่มีเดือนให้แสดง", "No data yet": "ยังไม่มีข้อมูล",
+  "New": "ใหม่", "Contacted": "ติดต่อแล้ว", "Qualified": "ผ่านเกณฑ์", "Quotation": "เสนอราคา", "Won": "ปิดการขายได้", "Lost": "เสียลีด", "won": "ชนะ", "lost": "แพ้",
+  "Win rate": "อัตราปิดการขาย", "Open pipeline value": "มูลค่า Pipeline ที่เปิดอยู่", "Won value": "มูลค่าที่ปิดได้", "Need follow-up": "ต้องติดตาม", "Exhibition leads": "ลีดจากงานแสดงสินค้า", "followed up": "ติดตามแล้ว",
+  "Communication log entries": "รายการในบันทึกการติดต่อ", "Open deals by owner": "ดีลที่เปิดอยู่แยกตามผู้ดูแล", "No owners yet": "ยังไม่มีผู้ดูแล", "Red = has deals waiting for a follow-up.": "สีแดง = มีดีลที่รอการติดตาม",
+  "Facebook leads & email automation": "ลีด Facebook และอีเมลอัตโนมัติ", "Facebook leads today": "ลีด Facebook วันนี้", "last lead {d}": "ลีดล่าสุด {d}", "Last 7 days": "7 วันล่าสุด", "Last 30 days": "30 วันล่าสุด", "All Facebook leads": "ลีด Facebook ทั้งหมด",
+  "Hot leads (buy within 1 month)": "ลีดร้อน (ซื้อภายใน 1 เดือน)", "cleaned leads": "ลีดที่คัดแล้ว", "Emails sent": "อีเมลที่ส่งแล้ว", "mode": "โหมด", "Click rate": "อัตราคลิก", "clicks": "คลิก", "Reply rate": "อัตราตอบกลับ", "replies": "ตอบกลับ", "bounces": "ตีกลับ",
+  "Facebook leads, last 30 days": "ลีด Facebook 30 วันล่าสุด", "Facebook leads per day, last 30 days": "ลีด Facebook รายวัน 30 วันล่าสุด", "Top campaigns": "แคมเปญยอดนิยม", "Top ads": "โฆษณายอดนิยม",
+  "Email errors in the last 7 days: {e} · suppressed contacts: {s}": "ข้อผิดพลาดอีเมลใน 7 วันล่าสุด: {e} · รายชื่อที่ระงับ: {s}", "Some tabs could not be read": "บางแท็บอ่านไม่ได้",
+  "E-commerce pipeline & tracking": "Pipeline และการติดตามอีคอมเมิร์ซ", "orders": "ออเดอร์", "views": "การเข้าชม", "live feed": "ข้อมูลสด (ผ่านสคริปต์)", "live sheet": "ข้อมูลสด (ชีต)", "snapshot": "ข้อมูล ณ ล่าสุด",
+  "Campaign pipeline": "Pipeline แคมเปญ", "Campaign": "แคมเปญ", "Stage": "ขั้นตอน", "Start": "เริ่ม", "Assets ready": "สื่อพร้อม", "No campaigns yet": "ยังไม่มีแคมเปญ",
+  "Plan": "วางแผน", "Assets": "สื่อ", "QA": "ตรวจ QA", "Ready": "พร้อม", "Ended": "จบแล้ว", "Assets complete": "สื่อครบ", "Milestones done": "Milestone ที่เสร็จ", "Content published": "คอนเทนต์ที่เผยแพร่",
+  "next {d}": "ถัดไป {d}", "Tracked sales (Shopee + TikTok)": "ยอดขายที่ติดตาม (Shopee + TikTok)", "Notes from the tracker": "บันทึกจากตัวติดตาม",
+  "Lead file feed": "ฟีดไฟล์ลีด", "Facebook / email feed": "ฟีด Facebook / อีเมล", "E-commerce feed": "ฟีดอีคอมเมิร์ซ",
+  "Showing the last good data. Paste the latest Code.gs, redeploy it as a new version, and check ?action=health.": "แสดงข้อมูลล่าสุดที่โหลดได้ วางสคริปต์ Code.gs ล่าสุด Deploy เป็นเวอร์ชันใหม่ แล้วตรวจ ?action=health",
+  "The Apps Script web app is not connected (SETTINGS.apiUrl is empty).": "ยังไม่ได้เชื่อมต่อ Apps Script web app (SETTINGS.apiUrl ว่าง)",
+  "2027 Marketing Master Plan": "แผนหลักการตลาดปี 2027", "starts January 2027": "เริ่มมกราคม 2027", "Must deliver": "ต้องส่งมอบ", "Objectives": "วัตถุประสงค์", "Pillars": "เสาหลัก",
+  "Foundation & Activation": "วางรากฐานและเริ่มเดินเครื่อง", "Demand Generation & Conversion": "สร้างดีมานด์และเพิ่มการแปลง", "Optimization & Scaling": "ปรับปรุงและขยาย", "Revenue & Consolidation": "สร้างรายได้และสรุปผล",
+  "Jan–Mar": "ม.ค.–มี.ค.", "Apr–Jun": "เม.ย.–มิ.ย.", "Jul–Sep": "ก.ค.–ก.ย.", "Oct–Dec": "ต.ค.–ธ.ค.",
+  "Lead-tracking system": "ระบบติดตามลีด", "Website conversion foundation": "พื้นฐานการแปลงของเว็บไซต์", "Core sales tools": "เครื่องมือขายหลัก", "House Brand Wave 1": "House Brand ระลอกที่ 1",
+  "Marketing Efficiency (CPL)": "ประสิทธิภาพการตลาด (CPL)", "Domestic Own-brand Growth": "การเติบโตแบรนด์ตัวเองในประเทศ", "Sales Enablement": "สื่อสนับสนุนการขาย",
+  "B2B Demand Generation": "สร้างดีมานด์ B2B", "Brand Trust & Differentiation": "ความน่าเชื่อถือและความแตกต่างของแบรนด์", "Product & Revenue Growth": "การเติบโตของสินค้าและรายได้", "Effectiveness & Sales Enablement": "ประสิทธิผลและสื่อสนับสนุนการขาย"
+});
 const T = (s, v) => {
   let r = (LANG === "th" && TH[s]) || s;
   if (v) r = r.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
@@ -5762,13 +5802,28 @@ async function loadLeads(){
   } catch (e) { console.warn("Lead summary load failed:", e); }
 }
 let shopeeAt = 0, shopeeBusy = false;
+let shopeeViaScript = false;
 async function loadShopee(force = false){
-  if (shopeeBusy || !SETTINGS.shopeeDailyCsv || (!force && Date.now() - shopeeAt < SETTINGS.shopeePollSeconds * 1000)) return;
+  const every = (shopeeViaScript ? 60 : SETTINGS.shopeePollSeconds) * 1000;
+  if (shopeeBusy || (!SETTINGS.shopeeDailyCsv && !SETTINGS.apiUrl) || (!force && Date.now() - shopeeAt < every)) return;
   shopeeBusy = true; shopeeAt = Date.now();
   try {
-    const [daily, ads, cash] = await Promise.all([fetchCsvRows(SETTINGS.shopeeDailyCsv), fetchCsvRows(SETTINGS.shopeeAdsCsv), fetchCsvRows(SETTINGS.shopeeCashCsv)]);
+    let daily, ads, cash; shopeeViaScript = false;
+    if (SETTINGS.apiUrl) {
+      // Preferred: the script reads the Shopee sheet directly (about a minute old at most). The published CSV below is the fallback.
+      try {
+        const d = await scGet("shopee"), rows = a => csvObjects((a || []).map(r => r.map(c => c == null ? "" : String(c))));
+        if (!Array.isArray(d.daily) || d.daily.length < 2) throw new Error("empty daily tab");
+        daily = rows(d.daily); ads = rows(d.ads); cash = rows(d.cash); shopeeViaScript = true; SC.shopeeSrc = "live feed";
+      } catch (e) { console.warn("Shopee script feed failed, using the published CSV:", e); }
+    }
+    if (!shopeeViaScript) {
+      if (!SETTINGS.shopeeDailyCsv) throw new Error("no Shopee source");
+      [daily, ads, cash] = await Promise.all([fetchCsvRows(SETTINGS.shopeeDailyCsv), fetchCsvRows(SETTINGS.shopeeAdsCsv), fetchCsvRows(SETTINGS.shopeeCashCsv)]);
+      SC.shopeeSrc = "live sheet";
+    }
     applyShopee(daily, ads, cash);
-    renderOverview(); renderKpis(); renderPerf();
+    renderOverview(); renderKpis(); renderPerf(); if (scActive()) renderScore();
   } catch (e) { console.warn("Shopee sheet load failed:", e); }
   if (SETTINGS.leadsSummaryCsv) loadLeads();
   shopeeBusy = false;
@@ -5791,7 +5846,160 @@ async function loadCalendar(force = false){
   calBusy = false;
 }
 
+/* ---------- Scorecard: every performance number on one page (script feeds: leads, fbleads, ecom, shopee) ---------- */
+const SC = { year: null, data: {}, at: {}, errs: {}, busy: false, loadedAt: "" };
+const SC_Q = [
+  { q: 1, name: "Foundation & Activation", months: "Jan–Mar", must: ["Lead-tracking system", "Website conversion foundation", "Core sales tools", "House Brand Wave 1"] },
+  { q: 2, name: "Demand Generation & Conversion", months: "Apr–Jun", must: [] },
+  { q: 3, name: "Optimization & Scaling", months: "Jul–Sep", must: [] },
+  { q: 4, name: "Revenue & Consolidation", months: "Oct–Dec", must: [] }
+];
+const SC_OBJ = ["Qualified B2B Leads", "Marketing Efficiency (CPL)", "Domestic Own-brand Growth", "Sales Enablement"];
+const SC_PILLARS = ["B2B Demand Generation", "Brand Trust & Differentiation", "Product & Revenue Growth", "Effectiveness & Sales Enablement"];
+const scYears = () => [...new Set([today.getFullYear(), 2027])].sort();
+const scActive = () => !$("#tab-scorecard").classList.contains("hidden");
+async function scGet(action, extra){
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 25000);
+  try {
+    const res = await fetch(SETTINGS.apiUrl + "?action=" + action + (extra || "") + "&cb=" + Date.now(), { signal: ctl.signal });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const j = await res.json();
+    if (!j.ok || !j.data) throw new Error(j.error || "feed not available (redeploy the script)");
+    return j.data;
+  } finally { clearTimeout(to); }
+}
+async function loadScore(force = false){
+  if (!SETTINGS.apiUrl || SC.busy) return;
+  if (!force && SC.loadedAt && Date.now() - SC.loadedAt < 45000) return;
+  SC.busy = true; SC.year ||= today.getFullYear();
+  const jobs = [["leads", "&year=" + SC.year], ["fbleads", ""], ["ecom", ""]];
+  const res = await Promise.allSettled(jobs.map(([a, x]) => scGet(a, x)));
+  res.forEach((r, i) => {
+    const k = jobs[i][0];
+    if (r.status === "fulfilled") { SC.data[k] = r.value; SC.errs[k] = ""; SC.at[k] = new Date(); }
+    else SC.errs[k] = String(r.reason && r.reason.name === "AbortError" ? "timed out" : (r.reason && r.reason.message) || r.reason);
+  });
+  SC.loadedAt = Date.now(); SC.busy = false;
+  renderScore();
+}
+const scTime = x => x ? x.toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
+const scPill = s => s == null ? `<span class="pill" style="background:var(--muted)">N/A</span>` : `<span class="pill" style="background:var(${s >= 4 ? "--done" : s >= 3 ? "--review" : "--late"})">${s}/5</span>`;
+const scBars = (items, max, empty) => {
+  if (!items.length) return `<div class="note">${esc(T(empty || "No data yet"))}</div>`;
+  const m = max || Math.max(1, ...items.map(i => i[1]));
+  return items.map(([n, v, lab, bad]) => `<div class="hbar"><span>${esc(n)}</span><div class="track"><i class="${bad ? "bad" : ""}" style="width:${v > 0 ? Math.max(2, Math.min(100, Math.round(v / m * 100))) : 0}%"></i></div><b>${esc(lab ?? num(v))}</b></div>`).join("");
+};
+const scTop = (o, n) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).slice(0, n || 8);
+const scStat = (n, l, h, cls) => `<div class="card stat ${cls || ""}"><div class="n">${n}</div><div class="l">${esc(T(l))}</div>${h ? `<div class="h">${h}</div>` : ""}</div>`;
+const scFeedWarn = (k, label) => SC.errs[k] ? `<div class="warn">${esc(T(label))}: ${esc(SC.errs[k])}. ${esc(T("Showing the last good data. Paste the latest Code.gs, redeploy it as a new version, and check ?action=health."))}</div>` : "";
+function scKpiCard(title, weight, k, valText, hint){
+  return `<div class="card stat"><div class="l">${esc(T(title))} · ${weight}%</div><div class="n">${valText} ${scPill(k.score)}</div>
+    <div class="h">${esc(T("3-point band"))}: ${esc(k.target || "—")}${hint ? " · " + hint : ""}</div>${k.note ? `<div class="note">${esc(k.note)}</div>` : ""}</div>`;
+}
+function renderScore(){
+  const el = $("#sc"); if (!el) return;
+  if (!SETTINGS.apiUrl) { el.innerHTML = `<div class="warn">${esc(T("The Apps Script web app is not connected (SETTINGS.apiUrl is empty)."))}</div>`; return; }
+  SC.year ||= today.getFullYear();
+  const L = SC.data.leads, F = SC.data.fbleads, E = SC.data.ecom;
+  const yearSel = `<select id="scYear" aria-label="${esc(T("KPI year"))}">${scYears().map(y => `<option value="${y}"${y === SC.year ? " selected" : ""}>${y}</option>`).join("")}</select>`;
+  const updated = Object.values(SC.at).filter(Boolean).sort((a, b) => b - a)[0];
+  let h = `<div class="card" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:14px">
+    <div><b style="font-size:17px">${esc(T("Performance scorecard"))}</b><div class="note" style="margin:2px 0 0">${esc(T("Live from your Google Sheets · refreshes every minute · updated {t} Bangkok", { t: scTime(updated) }))}${SC.busy ? " · " + esc(T("refreshing…")) : ""}</div></div>
+    <label style="font-size:13px">${esc(T("KPI year"))} ${yearSel}</label></div>`;
+  h += scFeedWarn("leads", "Lead file feed") + scFeedWarn("fbleads", "Facebook / email feed") + scFeedWarn("ecom", "E-commerce feed");
+  if (!L && !F && !E && !SC.busy && !Object.values(SC.errs).some(Boolean)) h += `<div class="note">${esc(T("Loading…"))}</div>`;
+
+  /* --- KPI scorecard --- */
+  if (L) {
+    const k = L.kpi, w = k.weighted || {}, lm = L.marketing;
+    if (k.notStarted) h += `<div class="note" style="margin-bottom:10px">${esc(T("The {y} KPI period has not started yet. Scores begin in January {y}; the figures below are blank until then.", { y: L.year }))}</div>`;
+    const wtxt = w.score == null ? "N/A" : String(Math.round(w.score * 100) / 100);
+    h += `<h2>${esc(T("Department KPIs"))} ${L.year}</h2><div class="grid stats">
+      ${scKpiCard("Qualified B2B Leads", 35, k.leads, k.notStarted ? "—" : num(k.leads.value), k.notStarted ? "" : esc(T("{m} · YTD {y} · avg {a}/mo", { m: k.leads.month, y: num(k.leads.ytd), a: num(k.leads.avgMonthly) })))}
+      ${scKpiCard("Cost per qualified lead", 25, k.cpl, k.cpl.value == null ? "N/A" : baht(k.cpl.value), k.cpl.spend ? esc(T("spend {s}", { s: baht(k.cpl.spend) })) : "")}
+      ${scKpiCard("Domestic own-brand sales growth", 20, k.growth, k.growth.value == null ? "N/A" : (Math.round(k.growth.value * 10) / 10) + "%", "")}
+      ${scKpiCard("Sales enablement assets", 20, k.assets, k.assets.value == null ? "N/A" : (Math.round(k.assets.value * 10) / 10) + "%", "")}
+      <div class="card stat"><div class="l">${esc(T("Weighted score"))}</div><div class="n">${esc(wtxt)}<span style="font-size:14px;color:var(--muted)"> / 5</span></div><div class="h">${esc(T("{c}% of the weights have data", { c: w.coverage ?? 0 }))}</div></div></div>`;
+
+    /* --- Marketing tracking --- */
+    const series = lm.series || [], maxQ = Math.max(70, ...series.map(s => s.qualified));
+    const upto = k.notStarted ? -1 : (L.year < today.getFullYear() ? 11 : today.getMonth());
+    const da = lm.dataAccuracy || {}, miss = Object.entries(da.missing || {}).filter(([, v]) => v > 0);
+    h += `<h2>${esc(T("Marketing tracking"))}</h2><div class="grid two">
+      <div class="card"><b>${esc(T("Qualified leads per month (3 points = 70–84)"))}</b>${scBars(series.slice(0, Math.max(upto + 1, 0)).map(s => [MON[+s.ym.slice(5) - 1], s.qualified, `${num(s.qualified)} / ${num(s.total)}`, s.qualified < 50]), maxQ, "No months to show yet")}
+        <div class="note">${esc(T("Bar = qualified, figure = qualified / all leads logged. Red = below 50 (1 point)."))}</div></div>
+      <div class="card"><b>${esc(T("Leads by source"))}</b>${scBars(scTop(lm.sources, 8))}<div class="note">${esc(T("Lead source is not the contact channel."))}</div></div>
+      <div class="card"><b>${esc(T("Why leads were not counted"))} (${num(lm.notCounted || 0)})</b>${scBars(scTop(lm.reasons, 8), 0, "Nothing excluded")}</div>
+      <div class="card"><b>${esc(T("Data accuracy (target ≥95% complete)"))}</b>
+        <div class="stat"><div class="n">${da.completePct == null ? "—" : da.completePct + "%"}</div><div class="h">${num(da.needsReview || 0)} ${esc(T("rows need review"))}</div></div>
+        ${miss.length ? scBars(miss.map(([n, v]) => [n, v, num(v), true])) : `<div class="note">${esc(T("No missing fields."))}</div>`}</div></div>`;
+
+    /* --- Sales tracking --- */
+    const s = L.sales, st = s.stages || {}, order = ["New", "Contacted", "Qualified", "Quotation", "Won", "Lost"];
+    h += `<h2>${esc(T("Sales tracking"))}</h2><div class="card"><div class="funnel">${order.map(n => `<div><b>${num(st[n] || 0)}</b><span>${esc(T(n))}</span></div>`).join("")}</div></div>
+      <div class="grid stats" style="margin-top:12px">${scStat(s.winRate == null ? "—" : s.winRate + "%", "Win rate", `${num(s.won)} ${esc(T("won"))} · ${num(s.lost)} ${esc(T("lost"))}`)}
+      ${scStat(baht(s.openValue || 0), "Open pipeline value", "")}${scStat(baht(s.wonValue || 0), "Won value", "")}
+      ${scStat(num(s.needsFollowUp || 0), "Need follow-up", "", s.needsFollowUp ? "late" : "")}
+      ${scStat(num((s.exhibition || {}).total || 0), "Exhibition leads", `${num((s.exhibition || {}).followedUp || 0)} ${esc(T("followed up"))}`)}
+      ${scStat(num((s.commLog || {}).total || 0), "Communication log entries", "")}</div>
+      <div class="card" style="margin-top:12px"><b>${esc(T("Open deals by owner"))}</b>${scBars((s.owners || []).slice(0, 10).map(o => [o.name, o.open, `${num(o.open)} · ${baht(o.openValue)}`, o.needsFollow > 0]), 0, "No owners yet")}
+        <div class="note">${esc(T("Red = has deals waiting for a follow-up."))}</div></div>`;
+  }
+
+  /* --- Facebook leads + email automation --- */
+  if (F) {
+    const f = F.facebook || {}, m = F.email || {}, days = f.days || [], mx = Math.max(1, ...days.map(x => x.n));
+    h += `<h2>${esc(T("Facebook leads & email automation"))}</h2><div class="grid stats">
+      ${scStat(num(f.today || 0), "Facebook leads today", f.lastLeadDate ? esc(T("last lead {d}", { d: f.lastLeadDate })) : "")}
+      ${scStat(num(f.last7 || 0), "Last 7 days", "")}${scStat(num(f.last30 || 0), "Last 30 days", "")}${scStat(num(f.total || 0), "All Facebook leads", "")}
+      ${scStat(num((F.cleanLeads || {}).hot || 0), "Hot leads (buy within 1 month)", `${num((F.cleanLeads || {}).total || 0)} ${esc(T("cleaned leads"))}`)}
+      ${scStat(num(m.sent || 0), "Emails sent", `${esc(T("mode"))} ${esc(m.mode || "—")}`)}
+      ${scStat((m.clickRate ?? 0) + "%", "Click rate", `${num(m.clicks || 0)} ${esc(T("clicks"))} · ${num(m.lineClicks || 0)} LINE`)}
+      ${scStat((m.replyRate ?? 0) + "%", "Reply rate", `${num(m.replies || 0)} ${esc(T("replies"))} · ${num(m.bounces || 0)} ${esc(T("bounces"))}`)}</div>
+      <div class="grid two" style="margin-top:12px"><div class="card"><b>${esc(T("Facebook leads, last 30 days"))}</b>
+        <div style="display:flex;align-items:flex-end;gap:2px;height:80px;margin-top:8px" role="img" aria-label="${esc(T("Facebook leads per day, last 30 days"))}">${days.map(x => `<i title="${esc(x.d)}: ${x.n}" style="flex:1;min-width:2px;background:var(--brand);border-radius:2px 2px 0 0;height:${x.n ? Math.max(6, Math.round(x.n / mx * 100)) : 2}%;opacity:${x.n ? 1 : .25}"></i>`).join("")}</div>
+        <div class="note">${days.length ? esc(days[0].d) + " → " + esc(days.at(-1).d) : ""}</div></div>
+      <div class="card"><b>${esc(T("Top campaigns"))}</b>${scBars((f.campaigns || []).slice(0, 6).map(c => [c.name, c.count]))}
+        <b style="display:block;margin-top:10px">${esc(T("Top ads"))}</b>${scBars((f.ads || []).slice(0, 5).map(c => [c.name, c.count]))}</div></div>
+      ${m.errors7d || m.suppressed ? `<div class="note">${esc(T("Email errors in the last 7 days: {e} · suppressed contacts: {s}", { e: num(m.errors7d || 0), s: num(m.suppressed || 0) }))}</div>` : ""}
+      ${(F.errors || []).length ? `<div class="note">${esc(T("Some tabs could not be read"))}: ${esc(F.errors.join("; "))}</div>` : ""}`;
+  }
+
+  /* --- E-commerce pipeline + tracking, Shopee live --- */
+  const sm = PERF.shopeeMonthly || [], lastM = sm.at(-1);
+  h += `<h2>${esc(T("E-commerce pipeline & tracking"))}</h2>`;
+  if (lastM) h += `<div class="grid stats">${scStat(baht(lastM.sales), T("{m} Shopee sales", { m: T(lastM.m) }), `${num(lastM.orders)} ${esc(T("orders"))} · ${esc(T(PERF.shopeeLive ? SC.shopeeSrc || "live" : "snapshot"))}`)}</div>`;
+  if (E) {
+    const stg = E.stages || {}, ord = ["Plan", "Assets", "QA", "Ready", "Live", "Ended"], p = E.performance || { rows: [], totals: {}, notes: [] };
+    h += `<div class="card" style="margin-top:12px"><b>${esc(T("Campaign pipeline"))}</b><div class="funnel" style="margin-top:8px">${ord.map(n => `<div><b>${num(stg[n] || 0)}</b><span>${esc(T(n))}</span></div>`).join("")}</div>
+      <div class="tscroll" style="margin-top:10px"><table><thead><tr><th>${esc(T("Campaign"))}</th><th>${esc(T("Stage"))}</th><th>${esc(T("Start"))}</th><th>${esc(T("Assets ready"))}</th></tr></thead><tbody>
+      ${(E.campaigns || []).slice(0, 12).map(c => `<tr><td>${esc(c.name)}</td><td>${esc(T(c.stage))}</td><td>${esc(c.start || "—")}</td><td>${num(c.assets.copyReady)}/${num(c.assets.total)}</td></tr>`).join("") || `<tr><td colspan="4">${esc(T("No campaigns yet"))}</td></tr>`}</tbody></table></div></div>
+      <div class="grid stats" style="margin-top:12px">
+      ${scStat(`${num(E.assets.complete)}/${num(E.assets.total)}`, "Assets complete", E.assets.overdue ? `<span style="color:var(--late)">${num(E.assets.overdue)} ${esc(T("overdue"))}</span>` : "", E.assets.overdue ? "late" : "")}
+      ${scStat(`${num(E.milestones.done)}/${num(E.milestones.total)}`, "Milestones done", E.milestones.overdue ? `<span style="color:var(--late)">${num(E.milestones.overdue)} ${esc(T("overdue"))}</span>` : "", E.milestones.overdue ? "late" : "")}
+      ${scStat(`${num(E.content.published)}/${num(E.content.total)}`, "Content published", (E.content.next || [])[0] ? esc(T("next {d}", { d: E.content.next[0].date })) : "")}
+      ${scStat(baht((p.totals || {}).sales || 0), "Tracked sales (Shopee + TikTok)", `${num((p.totals || {}).orders || 0)} ${esc(T("orders"))} · ${num((p.totals || {}).views || 0)} ${esc(T("views"))}`)}</div>
+      ${(p.notes || []).length ? `<div class="card" style="margin-top:12px"><b>${esc(T("Notes from the tracker"))}</b><ul style="margin:6px 0 0 18px;padding:0">${p.notes.slice(0, 5).map(n => `<li>${esc(n.topic)}: ${esc(n.text)}</li>`).join("")}</ul></div>` : ""}
+      ${(E.errors || []).length ? `<div class="note">${esc(T("Some tabs could not be read"))}: ${esc(E.errors.join("; "))}</div>` : ""}`;
+  }
+
+  /* --- 2027 master plan --- */
+  const ty = today.getFullYear(), cur = ty < 2027 ? 1 : ty > 2027 ? 4 : Math.floor(today.getMonth() / 3) + 1, q = SC_Q[cur - 1];
+  h += `<h2>${esc(T("2027 Marketing Master Plan"))}</h2><div class="card"><b>Q${q.q} · ${esc(T(q.name))}</b> <span class="note">(${esc(T(q.months))}${ty < 2027 ? " · " + esc(T("starts January 2027")) : ""})</span>
+    ${q.must.length ? `<div class="note" style="margin-top:6px">${esc(T("Must deliver"))}: ${q.must.map(x => esc(T(x))).join(" · ")}</div>` : ""}
+    <div class="funnel" style="margin-top:10px">${SC_Q.map(x => `<div style="${x.q === cur ? "border-color:var(--brand)" : ""}"><b>Q${x.q}</b><span>${esc(T(x.name))}</span></div>`).join("")}</div>
+    <div class="grid two" style="margin-top:10px"><div><b>${esc(T("Objectives"))}</b><ul style="margin:4px 0 0 18px;padding:0">${SC_OBJ.map(x => `<li>${esc(T(x))}</li>`).join("")}</ul></div>
+    <div><b>${esc(T("Pillars"))}</b><ul style="margin:4px 0 0 18px;padding:0">${SC_PILLARS.map(x => `<li>${esc(T(x))}</li>`).join("")}</ul></div></div></div>`;
+  const keep = document.activeElement && document.activeElement.id;
+  el.innerHTML = h;
+  const sel = $("#scYear"); if (sel) sel.addEventListener("change", () => { SC.year = +sel.value; delete SC.data.leads; SC.loadedAt = 0; renderScore(); loadScore(true); });
+  if (keep === "scYear" && sel) sel.focus();
+}
+setInterval(() => { if (!document.hidden && scActive()) { loadScore(false); loadShopee(); } }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && scActive()) loadScore(false); });
+
 function renderAll(){
+  if (typeof scActive === "function" && scActive()) renderScore();
   renderSource();
   $("#footNote").textContent = calendarLiveAt ? T("Tasks, designer work, Calendar, Shopee and leads update live. Drive links, Meta and content numbers are a 30 Sep 2026 snapshot.") : T("Tasks, designer work, Shopee and leads update live. The calendar is a saved copy from 27 Oct 2026; Drive links, Meta and content numbers are a 30 Sep 2026 snapshot.");
   $("#calNote").textContent = (calendarLiveAt ? T("Calendar: live from Google Calendar · {t} Bangkok", { t: calendarLiveAt }) : T("Calendar: saved copy from {d}. The live feed is not connected yet.", { d: fmt(SETTINGS.calendarUpdated) })) + " · " + T("Select a day to see its events.");
@@ -5869,7 +6077,8 @@ function showTab(name){
     x.classList.toggle("on", on);
     if (on) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current");
   });
-  ["overview", "projects", "board", "calendar", "request", "adhoc", "performance"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== name));
+  ["overview", "scorecard", "projects", "board", "calendar", "request", "adhoc", "performance"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== name));
+  if (name === "scorecard") { renderScore(); loadScore(false); }
   if (name === "request" && location.hash !== "#request") history.replaceState(null, "", "#request");
   else if (name !== "request" && location.hash === "#request") history.replaceState(null, "", location.pathname + location.search);
   window.scrollTo({ top: 0 });
@@ -6129,7 +6338,7 @@ function init(){
     try { localStorage.setItem("dashboard-theme", r.dataset.theme); } catch (_) {}
   });
   try { const saved = localStorage.getItem("dashboard-theme"); if (["light", "dark"].includes(saved)) document.documentElement.dataset.theme = saved; } catch (_) {}
-  $("#refreshBtn").addEventListener("click", () => { loadSheetTasks(true); loadShopee(true); loadCalendar(true); });
+  $("#refreshBtn").addEventListener("click", () => { loadSheetTasks(true); loadShopee(true); loadCalendar(true); if (scActive()) loadScore(true); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastLoadAt > pollMs()) loadSheetTasks(false).then(schedulePoll); });
   initRequestForm();
   $("#langBtn").addEventListener("click", () => setLang(LANG === "en" ? "th" : "en"));

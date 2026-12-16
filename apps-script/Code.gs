@@ -67,7 +67,7 @@ const CONFIG = {
   }
 };
 
-const SCRIPT_VERSION = '2026-12-16a';   // shown by ?action=health so you can tell which version is deployed
+const SCRIPT_VERSION = '2026-12-16b';   // shown by ?action=health so you can tell which version is deployed
 const SYNC_BUDGET_MS = 240000;          // a sync run stops after 4 minutes; the next run carries on
 const BACKUP_KEEP = 7;                  // daily "Backup yyyy-MM-dd" copies of the Tasks tab that are kept
 const LOG_KEEP = 300;                   // rows kept in the Sync log / Audit log tabs
@@ -109,6 +109,7 @@ function doGet(e) {
     if (action === 'calendar') return json_({ ok: true, events: calendarRows_(), serverTime: new Date().toISOString() });
     if (action === 'designer') return json_({ ok: true, rows: designerFeed_(), serverTime: new Date().toISOString() });
     if (action === 'health') return json_(healthReport_(false));
+    if (action === 'leads' || action === 'fbleads' || action === 'ecom' || action === 'shopee') return json_({ ok: true, data: perfAction_(action, e.parameter || {}), serverTime: new Date().toISOString() });
     if (action === 'tasks') return json_({ ok: true, rows: taskRows_(), serverTime: new Date().toISOString() });
     return json_({ ok: false, error: 'Unknown action' });
   } catch (err) {
@@ -1131,6 +1132,10 @@ function healthReport_(detail) {
     const hs = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
     if (hs.indexOf('onTasksEdit') < 0 || hs.indexOf('onDesignerEdit') < 0) throw new Error('not installed - run installEditSync()');
   });
+  run('Lead file readable (KPI + lead tracking)', function () { const t = perfTable_(PERF_CFG.LEADS_SHEET_ID, PERF_CFG.LEADS_TAB); return t.rows.length + ' rows'; });
+  run('Email automation / Facebook lead file readable', function () { const t = perfTable_(PERF_CFG.EMAIL_SHEET_ID, 'Meta Sources'); return t.rows.length + ' Facebook lead rows'; });
+  run('E-commerce tracker readable', function () { const t = perfTable_(PERF_CFG.ECOM_SHEET_ID, 'Promotions'); return t.rows.length + ' promotion rows'; });
+  run('Shopee database readable (live feed)', function () { const f = shopeeFeed_(); return f.daily.length + ' daily rows'; });
   run('Calendar readable', function () {
     const cal = CalendarApp.getCalendarById(CONFIG.CALENDAR_ID);
     if (!cal) throw new Error('calendar not found: ' + CONFIG.CALENDAR_ID);
@@ -1320,4 +1325,409 @@ function testEmail() {
     subject: '[Marketing Request Desk] Test email',
     body: 'If you can read this, request emails are working. No action needed.'
   });
+}
+
+/* =====================================================================================================================
+ * 2027 KPI scorecard · lead tracking (marketing + sales) · Facebook leads + email automation · e-commerce pipeline · live Shopee
+ * Everything below is READ-ONLY: it never writes to your sheets. Phone numbers, e-mails, contact and company names never leave
+ * the sheets: the feeds return counts and sums only (the web app link is public, so nothing personal may be in them).
+ * ===================================================================================================================== */
+
+const PERF_CFG = {
+  LEADS_SHEET_ID: '1QxBfpgUN-mj_2WQdcvV1DgHfGLba16oHrnK5lUzd5pg',   // "Lead" file (sales team)
+  LEADS_TAB: 'Lead', EXHIBITION_TAB: 'lead Exhibition', COMMLOG_TAB: 'Communication Log',
+  EMAIL_SHEET_ID: '15VTBXI2GPDKxQdo9wQY_msAec67HuebsZLLdmjuhS7o',   // Email automation + Facebook lead report
+  ECOM_SHEET_ID: '1k_CdNEsiRCr0IvFy8lIYzKB-T9Du5cAIzO07obdEq_g',    // Hybrid Lite campaign tracker (e-commerce)
+  SHOPEE_SHEET_ID: '1ik6o8u_aLo9AZMit4aodSJh5snKpl342rP7njLbU65E',  // Shopee Performance Database
+  SHOPEE_GIDS: { daily: 1828733407, ads: 1408422781, cash: 653929068 },
+
+  // ---- KPI 2027 rules (Marketing KPI 2027 - Criteria & Measurement, 20 Nov 2026) ----
+  MIN_ORDER_VALUE: 5000,                       // a Qualified B2B Lead needs a purchase value of at least 5,000 THB
+  WEIGHTS: { leads: 35, cpl: 25, growth: 20, assets: 20 },
+  // Lead Source (the "Ref. by" column). Order matters: the first match wins. Anything that matches none is reported as "not recognised".
+  SOURCES: [
+    ['Exhibition', /exhib|thaifex|foodex|foodx|propak|trade ?show|งานแสดง|นิทรรศการ|อีเวนต์|event/i],
+    ['LINE OA', /line|ไลน์/i],
+    ['Website', /web|เว็บ|rfq|seo|alibaba|อาลีบาบา/i],
+    ['Facebook', /facebook|fb\b|meta|เฟซ|instagram|\big\b/i],
+    ['Google Ads', /google|adwords|sem\b|ads\b/i],
+    ['LinkedIn', /linkedin|ลิงก์อิน/i]
+  ],
+  SALES_SOURCED_RE: /sales|ฝ่ายขาย|approach|cold|outbound|visit|เข้าพบ|โทรหา|referral|แนะนำ/i,   // found by the sales team themselves: not a marketing lead
+  B2C_RE: /b2c|consumer|retail customer|ผู้บริโภค|บุคคลทั่วไป|ลูกค้าทั่วไป|ใช้ในครัวเรือน|household/i,
+
+  // ---- Inputs the sheets do not contain. Fill them in here (Code.gs) and redeploy. 0 / empty = "no data yet". ----
+  MARKETING_SPEND: {},                         // monthly marketing spend that counts for CPL, e.g. { '2027-01': 21000, '2027-02': 25500 }  (ads + exhibition + content + tools; NOT salaries)
+  DOMESTIC_SALES: { prev: 0, curr: 0 },        // Odoo own-brand domestic sales: prev = year 2569 (2026), curr = year 2570 (2027), THB, excluding OEM
+  SKU: { total: 0, complete: 0 },              // SKUs in the SKU Master List / SKUs that have all 4 assets approved by Sales
+  SKU_COMPLETE_ON: ''                          // yyyy-mm-dd the day every SKU had all 4 assets (leave empty until it happens)
+};
+
+function perfNum_(v) {
+  const n = parseFloat(String(v == null ? '' : v).replace(/[,฿\s]/g, ''));
+  return isFinite(n) ? n : 0;
+}
+/** d/m/y (2 or 4 digit year, Buddhist year ok, optional time), ISO and "05 Jan 2027" -> yyyy-mm-dd, else ''. */
+function perfDate_(v) {
+  const t = String(v == null ? '' : v).trim();
+  if (!t) return '';
+  let m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:\s|$)/);
+  if (m) {
+    let y = +m[3]; if (y < 100) y += 2000; if (y > 2400) y -= 543;
+    const mo = +m[2], da = +m[1];
+    if (mo < 1 || mo > 12 || da < 1 || da > 31) return '';
+    return y + '-' + ('0' + mo).slice(-2) + '-' + ('0' + da).slice(-2);
+  }
+  return normDate_(t);
+}
+function perfToday_() { return Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyy-MM-dd'); }
+function perfDays_(a, b) { return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000); }
+function perfTable_(ssId, tab) {
+  const sh = SpreadsheetApp.openById(ssId).getSheetByName(tab);
+  if (!sh) throw new Error('Tab "' + tab + '" not found');
+  const v = sh.getDataRange().getDisplayValues();
+  const head = (v[0] || []).map(function (h) { return String(h).trim().toLowerCase(); });
+  return { head: head, rows: v.slice(1) };
+}
+function perfCol_(head, names) {
+  for (let i = 0; i < names.length; i++) { const k = head.indexOf(String(names[i]).toLowerCase()); if (k >= 0) return k; }
+  return -1;
+}
+function perfPick_(row, idx) { return idx >= 0 && idx < row.length ? String(row[idx]).trim() : ''; }
+function perfBlank_(s) { return !s || /^(select\.\.\.|-|n\/a|none|null)$/i.test(String(s).trim()); }
+function perfCount_(obj, key) { obj[key] = (obj[key] || 0) + 1; }
+function perfCached_(key, ttl, fn) {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get(key);
+  if (hit) { try { return JSON.parse(hit); } catch (_) {} }
+  const out = fn();
+  try { cache.put(key, JSON.stringify(out), ttl); } catch (_) {}      // values over 100 KB are simply not cached
+  return out;
+}
+function perfSourceOf_(ref) {
+  const t = String(ref || '');
+  for (let i = 0; i < PERF_CFG.SOURCES.length; i++) if (PERF_CFG.SOURCES[i][1].test(t)) return PERF_CFG.SOURCES[i][0];
+  return '';
+}
+
+/* ---------- KPI scoring tables (Department KPI 4 ข้อ) ---------- */
+function scoreLeads_(n) { return n > 100 ? 5 : n >= 85 ? 4 : n >= 70 ? 3 : n >= 50 ? 2 : 1; }
+function scoreCpl_(c) { return c <= 200 ? 5 : c <= 250 ? 4 : c <= 300 ? 3 : c <= 400 ? 2 : 1; }
+function scoreGrowth_(p) { return p >= 100 ? 5 : p >= 70 ? 4 : p >= 40 ? 3 : p >= 10 ? 2 : 1; }
+function scoreAssets_(pct, doneOn, year) {
+  if (pct >= 100 && doneOn) return doneOn <= year + '-06-30' ? 5 : doneOn <= year + '-09-30' ? 4 : doneOn <= year + '-12-31' ? 3 : 2;
+  if (perfToday_() > year + '-12-31') return pct >= 80 ? 2 : 1;      // the year is over: judged on the final percentage
+  return null;                                                        // still in progress
+}
+
+/* ---------- Marketing + Sales lead tracking (from the Lead file) ---------- */
+function leadsReport_(year) {
+  const T = perfTable_(PERF_CFG.LEADS_SHEET_ID, PERF_CFG.LEADS_TAB), h = T.head;
+  const C = {
+    no: perfCol_(h, ['no.', 'no']), company: perfCol_(h, ['company name']), ctype: perfCol_(h, ['customer type']), industry: perfCol_(h, ['industry']),
+    cat: perfCol_(h, ['cetagory', 'category']), interest: perfCol_(h, ['customer interests']), icp: perfCol_(h, ['check icp']),
+    tel: perfCol_(h, ['telephone']), mob: perfCol_(h, ['mobile']), mail: perfCol_(h, ['e-mail', 'email']), contact: perfCol_(h, ['contact name']),
+    d1: perfCol_(h, ['(1st)']), t1: perfCol_(h, ['detail (1st)']), d2: perfCol_(h, ['(2nd)']), t2: perfCol_(h, ['detail (2nd)']), d3: perfCol_(h, ['(3rd)']), t3: perfCol_(h, ['detail (3rd)']),
+    value: perfCol_(h, ['value of project']), type: perfCol_(h, ['type']), ref: perfCol_(h, ['ref. by', 'ref by']), status: perfCol_(h, ['status']),
+    result: perfCol_(h, ['result']), sale: perfCol_(h, ['sale (฿)', 'sale']), owner: perfCol_(h, ['responsible person']), sent: perfCol_(h, ['sent date'])
+  };
+  if (C.company < 0 || C.status < 0 || C.ref < 0) throw new Error('Lead tab is missing "Company name", "Status" or "Ref. by"');
+  const today = perfToday_(), thisYm = today.slice(0, 7);
+  const seen = {}, months = {}, reasons = {}, sources = {}, stages = { New: 0, Contacted: 0, Qualified: 0, Quotation: 0, Won: 0, Lost: 0 };
+  const statusCount = {}, owners = {}, missing = { company: 0, businessType: 0, source: 0, status: 0, date: 0 };
+  let total = 0, complete = 0, openValue = 0, wonValue = 0, wonCount = 0, lostCount = 0, noStatus = 0, needsFollow = 0, review = 0;
+  const bucket = function (ym) {
+    return months[ym] || (months[ym] = { ym: ym, total: 0, qualified: 0, bySource: {}, qualifiedBySource: {} });
+  };
+
+  T.rows.forEach(function (r) {
+    const company = perfPick_(r, C.company);
+    if (!company && !perfPick_(r, C.interest) && !perfPick_(r, C.d1)) return;       // an empty spreadsheet row
+    total++;
+    const d1 = perfDate_(perfPick_(r, C.d1)) || perfDate_(perfPick_(r, C.sent));
+    const ym = d1 ? d1.slice(0, 7) : '';
+    const ctype = perfPick_(r, C.ctype), industry = perfPick_(r, C.industry);
+    const ref = perfPick_(r, C.ref), status = perfPick_(r, C.status);
+    const src = perfSourceOf_(ref);
+    const salesSourced = PERF_CFG.SALES_SOURCED_RE.test(ref);
+    const value = Math.max(perfNum_(perfPick_(r, C.value)), perfNum_(perfPick_(r, C.sale)));
+    const typeNew = /^new/i.test(perfPick_(r, C.type));
+    const interest = perfPick_(r, C.interest);
+    const details = [perfPick_(r, C.t1), perfPick_(r, C.t2), perfPick_(r, C.t3)].join(' ');
+    const hasContact = !!(perfPick_(r, C.mob) || perfPick_(r, C.tel) || perfPick_(r, C.mail) || perfPick_(r, C.contact));
+
+    // data accuracy (KPI 3): the 4 fields the KPI sheet names + the date received
+    const okCompany = !!company, okType = !perfBlank_(ctype) || !perfBlank_(industry), okSource = !!ref, okStatus = !!status, okDate = !!d1;
+    if (!okCompany) missing.company++; if (!okType) missing.businessType++; if (!okSource) missing.source++; if (!okStatus) missing.status++; if (!okDate) missing.date++;
+    if (okCompany && okType && okSource && okStatus && okDate) complete++;
+
+    // Qualified B2B Lead: every rule must pass (page 2 of the KPI document)
+    let why = '';
+    if (!okSource) why = 'No lead source';
+    else if (salesSourced) why = 'Found by Sales (not a marketing lead)';
+    else if (!src) why = 'Source not recognised';
+    else if (PERF_CFG.B2C_RE.test(ctype)) why = 'B2C / consumer';
+    else if (!typeNew) why = 'Existing customer';
+    else if (!interest) why = 'No clear purchase intent';
+    else if (value < PERF_CFG.MIN_ORDER_VALUE) why = value > 0 ? 'Value under ' + PERF_CFG.MIN_ORDER_VALUE : 'No order value recorded';
+    else if (!ym) why = 'No date';
+    let qualified = !why;
+    if (qualified) {                                                        // 1 company per purchasing need = 1 lead
+      const key = company.toLowerCase().replace(/\s+/g, ' ') + '|' + perfPick_(r, C.cat).toLowerCase();
+      if (seen[key]) { qualified = false; why = 'Duplicate (same company and need)'; } else seen[key] = true;
+    }
+    if (!qualified) perfCount_(reasons, why);
+    if (/^(คุณ|นาย|นาง|นางสาว|mr\.?|mrs\.?|ms\.?|k\.)/i.test(company) && !/บริษัท|หจก|บจก|ร้าน|โรงแรม|โรงพยาบาล|โรงงาน|co\.|ltd|inc/i.test(company)) review++;
+
+    if (ym) {
+      const b = bucket(ym); b.total++;
+      b.bySource[src || 'Other'] = (b.bySource[src || 'Other'] || 0) + 1;
+      if (qualified) { b.qualified++; b.qualifiedBySource[src] = (b.qualifiedBySource[src] || 0) + 1; }
+    }
+    if (src && ym && ym.slice(0, 4) === String(year)) perfCount_(sources, src);
+
+    // Sales pipeline stage (New -> Contacted -> Qualified -> Quotation -> Won / Lost)
+    const st = status.toLowerCase();
+    let stage;
+    if (/won|closed won|สำเร็จ|ได้งาน/.test(st)) stage = 'Won';
+    else if (/lost|cancel|ยกเลิก|ไม่ผ่าน/.test(st)) stage = 'Lost';
+    else if (/ใบเสนอราคา|quotation|quote|เสนอราคา/i.test(details)) stage = 'Quotation';
+    else if (qualified) stage = 'Qualified';
+    else if (d1 || details.trim()) stage = 'Contacted';
+    else stage = 'New';
+    stages[stage]++;
+    perfCount_(statusCount, status || '(blank)');
+    const owner = perfPick_(r, C.owner) || '(no owner)';
+    const o = owners[owner] || (owners[owner] = { name: owner, open: 0, won: 0, lost: 0, openValue: 0, wonValue: 0, needsFollow: 0 });
+    if (stage === 'Won') { o.won++; o.wonValue += value; wonCount++; wonValue += value; }
+    else if (stage === 'Lost') { o.lost++; lostCount++; }
+    else { o.open++; o.openValue += value; openValue += value; }
+
+    // follow-up: an open lead whose last contact was more than 7 days ago (or never)
+    if (stage !== 'Won' && stage !== 'Lost') {
+      const last = perfDate_(perfPick_(r, C.d3)) || perfDate_(perfPick_(r, C.d2)) || d1;
+      const idle = last ? perfDays_(last, today) : null;
+      if (idle === null || idle > 7) { needsFollow++; o.needsFollow = (o.needsFollow || 0) + 1; }
+    }
+  });
+
+  // monthly series for the requested year (12 months) + the baseline year before it
+  const series = [];
+  for (let m = 1; m <= 12; m++) {
+    const ym = year + '-' + ('0' + m).slice(-2), b = months[ym] || { ym: ym, total: 0, qualified: 0, bySource: {}, qualifiedBySource: {} };
+    const spend = PERF_CFG.MARKETING_SPEND[ym] || 0;
+    series.push({ ym: ym, total: b.total, qualified: b.qualified, bySource: b.bySource, spend: spend,
+      cpl: spend > 0 && b.qualified > 0 ? Math.round(spend / b.qualified) : null });
+  }
+  const curYear = Number(today.slice(0, 4));
+  const upTo = year < curYear ? year + '-12' : year === curYear ? thisYm : '';
+  const elapsed = upTo ? series.filter(function (s) { return s.ym <= upTo; }) : [];          // months that have started
+  const notStarted = !elapsed.length;                                                         // e.g. 2027 while it is still December 2026
+  const curRow = elapsed[elapsed.length - 1] || series[0];
+  const ytdQualified = elapsed.reduce(function (a, s) { return a + s.qualified; }, 0);
+  const ytdSpend = elapsed.reduce(function (a, s) { return a + s.spend; }, 0);
+
+  // department KPIs
+  const kpi = {};
+  kpi.notStarted = notStarted;
+  kpi.leads = { value: curRow.qualified, month: curRow.ym, score: notStarted ? null : scoreLeads_(curRow.qualified), target: '70–84 / month', avgMonthly: elapsed.length ? Math.round(ytdQualified / elapsed.length * 10) / 10 : 0, ytd: ytdQualified };
+  const cplMonth = curRow.cpl, cplYtd = ytdSpend > 0 && ytdQualified > 0 ? Math.round(ytdSpend / ytdQualified) : null;
+  kpi.cpl = { value: cplMonth, ytd: cplYtd, score: cplMonth == null || notStarted ? null : scoreCpl_(cplMonth), target: '251–300 THB', spend: curRow.spend, ytdSpend: ytdSpend,
+    note: cplMonth == null ? (curRow.spend > 0 ? 'N/A: no qualified lead this month' : 'N/A: marketing spend not entered (PERF_CFG.MARKETING_SPEND)') : '' };
+  const ds = PERF_CFG.DOMESTIC_SALES, growth = ds.prev > 0 ? Math.round((ds.curr - ds.prev) / ds.prev * 1000) / 10 : null;
+  kpi.growth = { value: growth, score: growth == null ? null : scoreGrowth_(growth), target: '40–69.9%', note: growth == null ? 'N/A: Odoo own-brand domestic sales not entered (PERF_CFG.DOMESTIC_SALES)' : '' };
+  const sku = PERF_CFG.SKU, skuPct = sku.total > 0 ? Math.round(sku.complete / sku.total * 1000) / 10 : null;
+  kpi.assets = { value: skuPct, score: skuPct == null ? null : scoreAssets_(skuPct, PERF_CFG.SKU_COMPLETE_ON, year), target: '100% by Dec', note: skuPct == null ? 'N/A: SKU Master List not entered (PERF_CFG.SKU)' : '' };
+  let wSum = 0, wScore = 0;
+  ['leads', 'cpl', 'growth', 'assets'].forEach(function (k) { if (kpi[k].score != null) { wSum += PERF_CFG.WEIGHTS[k]; wScore += PERF_CFG.WEIGHTS[k] * kpi[k].score; } });
+  kpi.weighted = { score: wSum ? Math.round(wScore / wSum * 100) / 100 : null, coverage: wSum, weights: PERF_CFG.WEIGHTS };
+
+  // exhibition + communication log (sales side)
+  let exhibition = null, comm = null;
+  try {
+    const E = perfTable_(PERF_CFG.LEADS_SHEET_ID, PERF_CFG.EXHIBITION_TAB), eh = E.head, eC = perfCol_(eh, ['company / shop name', 'company name']), eX = perfCol_(eh, ['exhibition']), eF = perfCol_(eh, ['(1st)']);
+    const by = {}; let n = 0, f = 0;
+    E.rows.forEach(function (r) { if (!perfPick_(r, eC)) return; n++; perfCount_(by, perfPick_(r, eX) || '(unnamed)'); if (perfPick_(r, eF)) f++; });
+    exhibition = { total: n, followedUp: f, byExhibition: by };
+  } catch (_) {}
+  try {
+    const L = perfTable_(PERF_CFG.LEADS_SHEET_ID, PERF_CFG.COMMLOG_TAB), lh = L.head, lS = perfCol_(lh, ['status']), lT = perfCol_(lh, ['type']), lA = perfCol_(lh, ['company name']);
+    const byS = {}, byT = {}; let n = 0;
+    L.rows.forEach(function (r) { if (!perfPick_(r, lA)) return; n++; perfCount_(byS, perfPick_(r, lS) || '(blank)'); perfCount_(byT, perfPick_(r, lT) || '(blank)'); });
+    comm = { total: n, byStatus: byS, byType: byT };
+  } catch (_) {}
+
+  const out = {
+    year: year, asOf: new Date().toISOString(), totalLeads: total,
+    marketing: {
+      series: series, sources: sources, reasons: reasons, dataAccuracy: { completePct: total ? Math.round(complete / total * 1000) / 10 : null, target: 95, missing: missing, needsReview: review },
+      notCounted: total - Object.keys(months).reduce(function (a, k) { return a + months[k].qualified; }, 0)
+    },
+    sales: { stages: stages, statuses: statusCount, owners: Object.keys(owners).map(function (k) { return owners[k]; }).sort(function (a, b) { return b.open - a.open; }),
+      openValue: openValue, wonValue: wonValue, won: wonCount, lost: lostCount, winRate: wonCount + lostCount ? Math.round(wonCount / (wonCount + lostCount) * 1000) / 10 : null,
+      needsFollowUp: needsFollow, exhibition: exhibition, commLog: comm },
+    kpi: kpi
+  };
+  return out;
+}
+
+/* ---------- Facebook lead ads + e-mail automation (from the Email Automation file) ---------- */
+function fbReport_() {
+  const id = PERF_CFG.EMAIL_SHEET_ID, today = perfToday_();
+  const out = { asOf: new Date().toISOString(), facebook: null, email: null, errors: [] };
+  try {
+    const M = perfTable_(id, 'Meta Sources'), h = M.head;
+    const cId = perfCol_(h, ['leadid']), cAt = perfCol_(h, ['createdat']), cRes = perfCol_(h, ['result']), cCamp = perfCol_(h, ['campaignname']), cSet = perfCol_(h, ['adsetname']),
+          cAd = perfCol_(h, ['adname']), cForm = perfCol_(h, ['formname']), cPhone = perfCol_(h, ['phone']), cMail = perfCol_(h, ['email']), cProv = perfCol_(h, ['province']), cPlat = perfCol_(h, ['platform']);
+    const seen = {}, byCamp = {}, byAd = {}, byForm = {}, byRes = {}, byProv = {}, byPlat = {}, daily = {};
+    let total = 0, today1 = 0, d7 = 0, d30 = 0, withPhone = 0, withMail = 0, last = '';
+    M.rows.forEach(function (r) {
+      const lid = perfPick_(r, cId) || perfPick_(r, cAt) + '|' + perfPick_(r, cPhone);
+      if (!lid || seen[lid]) return; seen[lid] = true; total++;
+      const d = perfDate_(perfPick_(r, cAt));
+      if (d) { const age = perfDays_(d, today); if (age === 0) today1++; if (age >= 0 && age < 7) d7++; if (age >= 0 && age < 30) { d30++; daily[d] = (daily[d] || 0) + 1; } if (d > last) last = d; }
+      if (perfPick_(r, cPhone)) withPhone++; if (perfPick_(r, cMail)) withMail++;
+      perfCount_(byCamp, perfPick_(r, cCamp) || '(no campaign)'); perfCount_(byAd, perfPick_(r, cAd) || '(no ad)'); perfCount_(byForm, perfPick_(r, cForm) || '(no form)');
+      perfCount_(byRes, perfPick_(r, cRes) || '(blank)'); perfCount_(byProv, perfPick_(r, cProv) || '(unknown)'); perfCount_(byPlat, perfPick_(r, cPlat) || '(unknown)');
+    });
+    const top = function (o, n) { return Object.keys(o).map(function (k) { return { name: k, count: o[k] }; }).sort(function (a, b) { return b.count - a.count; }).slice(0, n); };
+    const days = []; for (let i = 29; i >= 0; i--) { const dd = new Date(Date.parse(today + 'T00:00:00Z') - i * 86400000).toISOString().slice(0, 10); days.push({ d: dd, n: daily[dd] || 0 }); }
+    out.facebook = { total: total, today: today1, last7: d7, last30: d30, withPhone: withPhone, withEmail: withMail, lastLeadDate: last, campaigns: top(byCamp, 8), ads: top(byAd, 8), forms: top(byForm, 5), results: byRes, provinces: top(byProv, 8), platforms: byPlat, days: days };
+  } catch (err) { out.errors.push('Meta Sources: ' + String(err && err.message || err)); }
+  try {                                                                       // quality of the cleaned leads
+    const L = perfTable_(id, 'Leads Clean'), h = L.head;
+    const cBiz = perfCol_(h, ['business type']), cTim = perfCol_(h, ['timing']), cRole = perfCol_(h, ['buying role']), cVol = perfCol_(h, ['monthly volume']), cSt = perfCol_(h, ['status']);
+    const byBiz = {}, byStatus = {}; let n = 0, hot = 0;
+    L.rows.forEach(function (r) {
+      if (!perfPick_(r, perfCol_(h, ['lead id'])) && !perfPick_(r, perfCol_(h, ['name']))) return; n++;
+      perfCount_(byBiz, perfPick_(r, cBiz) || '(unknown)'); perfCount_(byStatus, perfPick_(r, cSt) || '(blank)');
+      const t = perfPick_(r, cTim), role = perfPick_(r, cRole), vol = perfPick_(r, cVol);
+      if (/within|1m|ทันที|เร็ว|this month|ภายใน|asap|ด่วน/i.test(t) || (/decider|purchas|owner|ผู้ตัดสินใจ|จัดซื้อ|เจ้าของ/i.test(role) && vol)) hot++;
+    });
+    const top = function (o, k) { return Object.keys(o).map(function (x) { return { name: x, count: o[x] }; }).sort(function (a, b) { return b.count - a.count; }).slice(0, k); };
+    out.cleanLeads = { total: n, hot: hot, byBusiness: top(byBiz, 8), byStatus: byStatus };
+  } catch (err) { out.errors.push('Leads Clean: ' + String(err && err.message || err)); }
+  try {
+    const email = { mode: '', templates: [], sent: 0, clicks: 0, lineClicks: 0, replies: 0, unsubscribes: 0, bounces: 0, sendLog7d: 0, suppressed: 0, errors7d: 0, stages: {}, approval: {} };
+    try { const S = perfTable_(id, 'Settings'); S.rows.forEach(function (r) { if (/^mode$/i.test(String(r[0]).trim())) email.mode = String(r[1]).trim(); }); } catch (_) {}
+    const D = perfTable_(id, 'Dashboard'), h = D.head, cS = perfCol_(h, ['section']), cK = perfCol_(h, ['key']), cSent = perfCol_(h, ['sent']), cCl = perfCol_(h, ['clicks']), cLn = perfCol_(h, ['line clicks']),
+          cRe = perfCol_(h, ['replies']), cUn = perfCol_(h, ['unsubscribes']), cBo = perfCol_(h, ['bounces']);
+    D.rows.forEach(function (r) {
+      if (!/^template$/i.test(perfPick_(r, cS))) return;
+      const o = { key: perfPick_(r, cK), sent: perfNum_(perfPick_(r, cSent)), clicks: perfNum_(perfPick_(r, cCl)), lineClicks: perfNum_(perfPick_(r, cLn)), replies: perfNum_(perfPick_(r, cRe)), unsubscribes: perfNum_(perfPick_(r, cUn)), bounces: perfNum_(perfPick_(r, cBo)) };
+      email.templates.push(o); email.sent += o.sent; email.clicks += o.clicks; email.lineClicks += o.lineClicks; email.replies += o.replies; email.unsubscribes += o.unsubscribes; email.bounces += o.bounces;
+    });
+    email.templates.sort(function (a, b) { return b.sent - a.sent; }); email.templates = email.templates.slice(0, 8);
+    email.clickRate = email.sent ? Math.round(email.clicks / email.sent * 1000) / 10 : null; email.replyRate = email.sent ? Math.round(email.replies / email.sent * 1000) / 10 : null;
+    try { const SL = perfTable_(id, 'Send Log'), sc = perfCol_(SL.head, ['sentat']); SL.rows.forEach(function (r) { const d = perfDate_(perfPick_(r, sc)); if (d && perfDays_(d, today) >= 0 && perfDays_(d, today) < 7) email.sendLog7d++; }); } catch (_) {}
+    try { email.suppressed = perfTable_(id, 'Suppression').rows.filter(function (r) { return String(r[0]).trim(); }).length; } catch (_) {}
+    try { const ER = perfTable_(id, 'Errors'); ER.rows.forEach(function (r) { const d = perfDate_(String(r[0])); if (d && perfDays_(d, today) >= 0 && perfDays_(d, today) < 7) email.errors7d++; }); } catch (_) {}
+    try {
+      const CT = perfTable_(id, 'Contacts'), cStage = perfCol_(CT.head, ['leadstage']), cApp = perfCol_(CT.head, ['approvalstate']);
+      CT.rows.forEach(function (r) { if (!String(r[0]).trim()) return; perfCount_(email.stages, perfPick_(r, cStage) || '(blank)'); perfCount_(email.approval, perfPick_(r, cApp) || '(blank)'); });
+    } catch (_) {}
+    out.email = email;
+  } catch (err) { out.errors.push('Email automation: ' + String(err && err.message || err)); }
+  return out;
+}
+
+/* ---------- E-commerce campaign tracker + pipeline (Hybrid Lite tracker) ---------- */
+function ecomReport_() {
+  const id = PERF_CFG.ECOM_SHEET_ID, today = perfToday_();
+  const isDone = function (s) { return /^(done|approved|complete|completed|ready|published|scheduled|live)/i.test(String(s).trim()); };
+  const out = { asOf: new Date().toISOString(), errors: [] };
+  let promos = [], assets = [], schedule = [];
+  try {
+    const P = perfTable_(id, 'Promotions'), h = P.head, cI = perfCol_(h, ['campaign id']), cCh = perfCol_(h, ['channel']), cN = perfCol_(h, ['campaign']), cS = perfCol_(h, ['start']), cE = perfCol_(h, ['end']), cOf = perfCol_(h, ['offer']), cAp = perfCol_(h, ['approval status']), cPr = perfCol_(h, ['proposed price (thb)']), cRole = perfCol_(h, ['offer role']);
+    P.rows.forEach(function (r) { if (perfPick_(r, cI)) promos.push({ id: perfPick_(r, cI), channel: perfPick_(r, cCh), name: perfPick_(r, cN), start: perfDate_(perfPick_(r, cS)), end: perfDate_(perfPick_(r, cE)), offer: perfPick_(r, cOf), price: perfNum_(perfPick_(r, cPr)), role: perfPick_(r, cRole), approval: perfPick_(r, cAp) }); });
+  } catch (err) { out.errors.push('Promotions: ' + String(err && err.message || err)); }
+  try {
+    const A = perfTable_(id, 'Assets'), h = A.head, cI = perfCol_(h, ['asset id']), cN = perfCol_(h, ['asset']), cR = perfCol_(h, ['ready by']), cB = perfCol_(h, ['brief status']), cC = perfCol_(h, ['copy status']), cQ = perfCol_(h, ['qa status']);
+    A.rows.forEach(function (r) {
+      const ids = perfPick_(r, cI); if (!ids) return;
+      const ready = (perfPick_(r, cR).match(/\d{4}-\d{2}-\d{2}/g) || []).sort().pop() || '';
+      const o = { id: ids, name: perfPick_(r, cN), readyBy: ready, brief: perfPick_(r, cB), copy: perfPick_(r, cC), qa: perfPick_(r, cQ) };
+      o.complete = isDone(o.brief) && isDone(o.copy) && isDone(o.qa);
+      o.overdue = !o.complete && !!ready && ready < today;
+      assets.push(o);
+    });
+  } catch (err) { out.errors.push('Assets: ' + String(err && err.message || err)); }
+  try {
+    const S = perfTable_(id, 'Content Schedule'), h = S.head, cD = perfCol_(h, ['publish date']), cN = perfCol_(h, ['content']), cCa = perfCol_(h, ['campaign id']), cAs = perfCol_(h, ['asset id']), cSt = perfCol_(h, ['status']);
+    S.rows.forEach(function (r) { if (perfPick_(r, cN)) schedule.push({ date: perfDate_(perfPick_(r, cD)), content: perfPick_(r, cN), campaign: perfPick_(r, cCa), assets: perfPick_(r, cAs).split(/[,;/]/).map(function (x) { return x.trim(); }).filter(Boolean), status: perfPick_(r, cSt) }); });
+  } catch (err) { out.errors.push('Content Schedule: ' + String(err && err.message || err)); }
+
+  // pipeline per campaign: Plan -> Assets -> QA -> Ready -> Live -> Ended
+  const byCamp = {};
+  promos.forEach(function (p) { const c = byCamp[p.id] || (byCamp[p.id] = { id: p.id, name: p.name, channels: {}, start: p.start, end: p.end, offers: 0, approvals: {}, assets: {}, posts: 0, postsDone: 0 }); c.channels[p.channel] = 1; c.offers++; perfCount_(c.approvals, p.approval || '(blank)'); });
+  schedule.forEach(function (s) { const c = byCamp[s.campaign]; if (!c) return; c.posts++; if (s.date && s.date <= today) c.postsDone++; s.assets.forEach(function (a) { c.assets[a] = 1; }); });
+  const assetById = {}; assets.forEach(function (a) { a.id.split(/[\/,]/).forEach(function (k) { assetById[k.trim()] = a; }); assetById[a.id] = a; });
+  const campaigns = Object.keys(byCamp).map(function (k) {
+    const c = byCamp[k], ids = Object.keys(c.assets), list = ids.map(function (a) { return assetById[a]; }).filter(Boolean);
+    const briefed = list.filter(function (a) { return isDone(a.brief) && isDone(a.copy); }).length, qa = list.filter(function (a) { return a.complete; }).length;
+    let stage = 'Plan';
+    if (c.end && today > c.end) stage = 'Ended';
+    else if (c.start && today >= c.start) stage = 'Live';
+    else if (list.length && qa === list.length) stage = 'Ready';
+    else if (list.length && briefed === list.length) stage = 'QA';
+    else if (briefed > 0) stage = 'Assets';
+    return { id: c.id, name: c.name, channels: Object.keys(c.channels), start: c.start, end: c.end, offers: c.offers, approvals: c.approvals, stage: stage, assets: { total: ids.length, found: list.length, copyReady: briefed, qaDone: qa },
+      posts: { total: c.posts, published: c.postsDone }, daysToStart: c.start ? perfDays_(today, c.start) : null };
+  }).sort(function (a, b) { return String(a.start).localeCompare(String(b.start)); });
+  out.campaigns = campaigns;
+  out.stages = {}; campaigns.forEach(function (c) { perfCount_(out.stages, c.stage); });
+  out.assets = { total: assets.length, complete: assets.filter(function (a) { return a.complete; }).length, overdue: assets.filter(function (a) { return a.overdue; }).length,
+    list: assets.map(function (a) { return { id: a.id, name: a.name, readyBy: a.readyBy, brief: a.brief, copy: a.copy, qa: a.qa, overdue: a.overdue, complete: a.complete }; }) };
+  out.content = { total: schedule.length, published: schedule.filter(function (s) { return s.date && s.date <= today; }).length,
+    next: schedule.filter(function (s) { return s.date >= today; }).sort(function (a, b) { return a.date.localeCompare(b.date); }).slice(0, 5).map(function (s) { return { date: s.date, content: s.content, campaign: s.campaign }; }) };
+  try {
+    const Mi = perfTable_(id, 'Milestones'), h = Mi.head, cD = perfCol_(h, ['deadline']), cN = perfCol_(h, ['deliverable']), cO = perfCol_(h, ['owner']), cS = perfCol_(h, ['status']);
+    const list = []; Mi.rows.forEach(function (r) { if (perfPick_(r, cN)) { const d = perfDate_(perfPick_(r, cD)), st = perfPick_(r, cS); list.push({ deadline: d, what: perfPick_(r, cN), owner: perfPick_(r, cO), status: st, done: isDone(st), overdue: !isDone(st) && !!d && d < today }); } });
+    out.milestones = { total: list.length, done: list.filter(function (m) { return m.done; }).length, overdue: list.filter(function (m) { return m.overdue; }).length, list: list.filter(function (m) { return !m.done; }).sort(function (a, b) { return a.deadline.localeCompare(b.deadline); }).slice(0, 8) };
+  } catch (err) { out.errors.push('Milestones: ' + String(err && err.message || err)); }
+  try {
+    const Q = perfTable_(id, 'QA Checklist'), h = Q.head, cCheck = perfCol_(h, ['check']);
+    const cols = h.map(function (x, i) { return i; }).filter(function (i) { return i !== cCheck && /^(11\.11|payday|12\.12|reorder|year-end)/i.test(h[i]); });
+    const per = cols.map(function (i) { let t = 0, ok = 0; Q.rows.forEach(function (r) { if (!perfPick_(r, cCheck)) return; t++; if (/^true$/i.test(String(r[i]).trim())) ok++; }); return { name: Q.head[i], total: t, passed: ok }; });
+    out.qa = { campaigns: per };
+  } catch (err) { out.errors.push('QA Checklist: ' + String(err && err.message || err)); }
+  try {
+    const Pf = perfTable_(id, 'Performance'), h = Pf.head, cCh = perfCol_(h, ['channel']), cPe = perfCol_(h, ['period']), cPid = perfCol_(h, ['product id']), cV = perfCol_(h, ['views']), cCl = perfCol_(h, ['clicks']), cO = perfCol_(h, ['orders']), cSa = perfCol_(h, ['sales (thb)']), cSrc = perfCol_(h, ['source']);
+    const rows = [], notes = []; let tv = 0, tc = 0, to = 0, ts = 0;
+    Pf.rows.forEach(function (r) {
+      const ch = perfPick_(r, cCh), pe = perfPick_(r, cPe);
+      if (/^(shopee|tiktok)/i.test(ch) && perfPick_(r, cPid)) {
+        const readable = function (x) { return /^\d/.test(x) || /^[\d,.]+$/.test(x); };
+        const v = perfPick_(r, cV), c = perfPick_(r, cCl);
+        const o = { channel: ch, period: pe, product: perfPick_(r, cPid), views: readable(v) ? perfNum_(v) : null, clicks: readable(c) ? perfNum_(c) : null, orders: perfNum_(perfPick_(r, cO)), sales: perfNum_(perfPick_(r, cSa)), source: perfPick_(r, cSrc) };
+        o.ctr = o.views ? Math.round(o.clicks / o.views * 1000) / 10 : null; o.convert = o.clicks ? Math.round(o.orders / o.clicks * 1000) / 10 : null;
+        rows.push(o); if (o.views != null) tv += o.views; if (o.clicks != null) tc += o.clicks; to += o.orders; ts += o.sales;
+      } else if (ch && pe && !/^(channel|how it is going)/i.test(ch) && !perfPick_(r, cPid)) notes.push({ topic: ch, text: pe });
+    });
+    out.performance = { rows: rows, totals: { views: tv, clicks: tc, orders: to, sales: ts }, notes: notes };
+  } catch (err) { out.errors.push('Performance: ' + String(err && err.message || err)); }
+  return out;
+}
+
+/* ---------- Live Shopee rows (same layout as the published CSV tabs, but read directly: no publish delay) ---------- */
+function shopeeFeed_() {
+  const ss = SpreadsheetApp.openById(PERF_CFG.SHOPEE_SHEET_ID), out = {};
+  Object.keys(PERF_CFG.SHOPEE_GIDS).forEach(function (k) {
+    const sh = ss.getSheets().filter(function (s) { return s.getSheetId() === PERF_CFG.SHOPEE_GIDS[k]; })[0];
+    if (!sh) throw new Error('Shopee tab ' + k + ' (gid ' + PERF_CFG.SHOPEE_GIDS[k] + ') not found');
+    out[k] = sh.getDataRange().getDisplayValues();
+  });
+  return out;
+}
+
+/** doGet entry for the feeds above (aggregates only). */
+function perfAction_(action, p) {
+  const year = /^\d{4}$/.test(String(p.year || '')) ? Number(p.year) : Number(perfToday_().slice(0, 4));
+  if (action === 'leads') {
+    return perfCached_('leads:' + year, 30, function () { return leadsReport_(year); });
+  }
+  if (action === 'fbleads') return perfCached_('fbleads', 30, fbReport_);
+  if (action === 'ecom') return perfCached_('ecom', 30, ecomReport_);
+  if (action === 'shopee') return perfCached_('shopee', 30, shopeeFeed_);
+  return null;
 }

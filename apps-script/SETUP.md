@@ -156,3 +156,27 @@ The Tasks / Designer sheet columns are Table "typed" columns and the script is n
 ## More designer tabs (2027 etc.)
 
 The script and the dashboard read every tab listed in `CONFIG.DESIGNER_TABS` (default `['Communication Calendar', '2027']`) of the Designer Automation sheet. The tabs need the same columns. When you create a new tab (for example `2028`), add its name to `DESIGNER_TABS` in `Code.gs` and to `designerExtraTabs` in `index.html`, then redeploy.
+
+## KPI scorecard, lead tracking, Facebook, e-commerce and live Shopee (script `2026-12-16b`)
+
+The dashboard's **Scorecard** tab reads four feeds from the web app. They return totals only: no names, phones, e-mails or companies.
+
+| Feed | Source sheet | Shows |
+|---|---|---|
+| `?action=leads&year=2027` | Lead file | 2027 KPI scores, marketing tracking (qualified leads, sources, reasons, data accuracy), sales tracking (pipeline, win rate, follow-ups, exhibition, communication log) |
+| `?action=fbleads` | Email automation file | Facebook leads (today, 7 and 30 days, campaigns, ads), cleaned/hot leads, e-mail stats |
+| `?action=ecom` | E-commerce tracker | Campaign pipeline Plan→Assets→QA→Ready→Live→Ended, assets, milestones, content, Shopee/TikTok performance |
+| `?action=shopee` | Shopee database | Live daily/ads/cash tabs (the dashboard falls back to the published CSV if this fails) |
+
+**Setup**
+1. Paste the whole `Code.gs`, save, then **Deploy → Manage deployments → ✏️ Edit → New version → Deploy**.
+2. The account that deploys the script must be able to open the Lead file, the Email automation file, the E-commerce tracker and the Shopee database. Open `?action=health`: the four new checks must be ✔.
+3. Numbers no sheet provides are typed into `PERF_CFG` at the top of the module, then redeploy:
+   - `MARKETING_SPEND` — `{ '2027-01': 21000, ... }` (baht per month; needed for CPL)
+   - `DOMESTIC_SALES` — `{ prev: <2026 own-brand sales>, curr: <2027 so far> }` (from Odoo, excluding OEM)
+   - `SKU` — `{ total: <SKUs>, complete: <SKUs with all 4 assets> }` (and `SKU_COMPLETE_ON` for the completion date)
+   Until these are entered the matching KPI shows **N/A with the reason**, not zero.
+
+**How leads are counted (KPI 2027):** B2B, clear purchase intent, value ≥ 5,000 THB, a marketing source (LINE OA, Website, Facebook, Google Ads, LinkedIn, Exhibition, activity), new customer, one lead per company and need. Leads found by Sales, B2C, old customers and general inquiries are listed under "Why leads were not counted".
+
+**Real-time limits:** the dashboard polls every 60 s and the script caches each feed for 30 s. Facebook leads are only as fresh as the importer that fills the "Meta Sources" tab. Meta ad spend is not read automatically; enter it in `MARKETING_SPEND`.

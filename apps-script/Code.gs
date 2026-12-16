@@ -67,7 +67,7 @@ const CONFIG = {
   }
 };
 
-const SCRIPT_VERSION = '2026-12-17a';   // shown by ?action=health so you can tell which version is deployed
+const SCRIPT_VERSION = '2026-12-17b';   // shown by ?action=health so you can tell which version is deployed
 const SYNC_BUDGET_MS = 240000;          // a sync run stops after 4 minutes; the next run carries on
 const BACKUP_KEEP = 7;                  // daily "Backup yyyy-MM-dd" copies of the Tasks tab that are kept
 const LOG_KEEP = 300;                   // rows kept in the Sync log / Audit log tabs
@@ -114,6 +114,8 @@ function doGet(e) {
     if (action === 'health') return json_(healthReport_(false));
     if (action === 'leads' || action === 'fbleads' || action === 'ecom' || action === 'shopee') return json_({ ok: true, data: perfAction_(action, e.parameter || {}), serverTime: new Date().toISOString() });
     if (action === 'tasks') return json_({ ok: true, rows: taskRows_(), serverTime: new Date().toISOString() });
+    if (action === 'drive') return json_({ ok: true, summary: driveSummary_(), serverTime: new Date().toISOString() });
+    if (action === 'driveindex') return json_(driveIndex_());
     return json_({ ok: false, error: 'Unknown action' });
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message || err) });
@@ -125,6 +127,7 @@ function doPost(e) {
   try {
     lock.waitLock(20000);
     const raw = (e && e.postData && e.postData.contents) || '';
+    if (raw.indexOf('{"action":"driveSync"') === 0) return json_(driveSync_(raw));   // weekly Design-drive upload from the office PC, checked by key
     if (raw.length > 60000) return json_({ ok: false, error: 'Request too large' });
     const body = JSON.parse(raw);
     if (body && body.action === 'setStatus') return json_(setStatus_(body));
@@ -1136,6 +1139,13 @@ function healthReport_(detail) {
     if (hs.indexOf('onTasksEdit') < 0 || hs.indexOf('onDesignerEdit') < 0) throw new Error('not installed - run installEditSync()');
   });
   run('Access control: only the marketing list sees the data (run setAccess)', function () { if (!accessConfig_()) throw new Error('NOT set up - the feeds are public. Run setAccess()'); return accessConfig_().emails.length + ' people allowed'; });
+  run('Design drive weekly scan (run setupDriveSync, then the office PC job)', function () {
+    if (!PropertiesService.getScriptProperties().getProperty('DRIVE_SYNC_KEY')) throw new Error('not set up - run setupDriveSync()');
+    const s = driveSummary_(); if (!s) throw new Error('no scan received yet from the office PC');
+    const days = Math.floor((Date.now() - new Date(s.scannedAt).getTime()) / 86400000);
+    if (days > 9) throw new Error('last scan ' + days + ' days ago - check last-run.log on the office PC');
+    return 'last scan ' + days + ' day(s) ago';
+  });
   run('Lead file readable (KPI + lead tracking)', function () { const t = perfTable_(PERF_CFG.LEADS_SHEET_ID, PERF_CFG.LEADS_TAB); return t.rows.length + ' rows'; });
   run('Email automation / Facebook lead file readable', function () { const t = perfTable_(PERF_CFG.EMAIL_SHEET_ID, 'Meta Sources'); return t.rows.length + ' Facebook lead rows'; });
   run('E-commerce tracker readable', function () { const t = perfTable_(PERF_CFG.ECOM_SHEET_ID, 'Promotions'); return t.rows.length + ' promotion rows'; });
@@ -1761,7 +1771,7 @@ function perfAction_(action, p) {
    (never in the code, because this file is in a public repository). Visitors who are not on the list get nothing
    except the Request form, which stays public (it posts to doPost, not to these feeds).
    Until setAccess() has been run nothing changes: the feeds stay open, and ?action=health shows a failed check. */
-const ACCESS_PROTECTED = { tasks: 1, designer: 1, calendar: 1, leads: 1, fbleads: 1, ecom: 1, shopee: 1 };
+const ACCESS_PROTECTED = { tasks: 1, designer: 1, calendar: 1, leads: 1, fbleads: 1, ecom: 1, shopee: 1, drive: 1, driveindex: 1 };
 
 /** Run once from the Apps Script editor. Paste your values below IN THE EDITOR ONLY, and do not commit them. */
 function setAccess() {
@@ -1811,6 +1821,49 @@ function accessCheck_(e, action) {
   if (cfg.emails.indexOf(email) < 0) return { ok: false, code: 'FORBIDDEN', error: 'This account is not on the marketing access list' };
   return { ok: true, email: email };
 }
+/* ================= Design drive: weekly storage numbers and table of contents =================
+   An office PC scans the Design share once a week (drive-sync/Sync-DesignDrive.ps1) and posts the result here.
+   The small summary goes into Script Properties; the full folder and file list (gzip + base64) goes into one
+   file in the deployer's Google Drive. Both are served only to signed-in people on the marketing list. */
+function setupDriveSync() {
+  const p = PropertiesService.getScriptProperties();
+  let key = p.getProperty('DRIVE_SYNC_KEY');
+  if (!key) { key = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''); p.setProperty('DRIVE_SYNC_KEY', key); }
+  DriveApp.getRootFolder();                                                   // asks for Google Drive permission now, not during the first upload
+  Logger.log('Design drive sync is ready. Put this key in config.json on the office PC (keep it private, never commit it):\n' + key);
+}
+function driveIndexFile_() {
+  const id = PropertiesService.getScriptProperties().getProperty('DRIVE_INDEX_FILE_ID');
+  if (!id) return null;
+  try { return DriveApp.getFileById(id); } catch (_) { return null; }
+}
+function driveSync_(raw) {
+  let body;
+  try { body = JSON.parse(raw); } catch (_) { return { ok: false, error: 'Upload is not valid JSON' }; }
+  const p = PropertiesService.getScriptProperties(), key = p.getProperty('DRIVE_SYNC_KEY');
+  if (!key) return { ok: false, error: 'Sync is not set up - run setupDriveSync() in the script' };
+  if (String(body.key || '') !== key) return { ok: false, error: 'Wrong sync key - copy it again from the setupDriveSync log' };
+  const s = body.summary;
+  if (!s || typeof s !== 'object' || !s.scannedAt || !(s.diskTotal > 0) || !(s.files >= 0)) return { ok: false, error: 'Missing or incomplete summary' };
+  if (typeof body.index !== 'string' || body.index.length < 20 || !/^[A-Za-z0-9+/=]+$/.test(body.index)) return { ok: false, error: 'Missing or bad index' };
+  // New file first, then drop the old one: a failed upload never leaves the dashboard without a list. createFile has no 10 MB setContent limit.
+  const old = driveIndexFile_();
+  const f = DriveApp.createFile(Utilities.newBlob(body.index, MimeType.PLAIN_TEXT, 'design-drive-index.b64'));
+  p.setProperties({ DRIVE_INDEX_FILE_ID: f.getId(), DRIVE_SUMMARY: JSON.stringify(s) });
+  if (old) { try { old.setTrashed(true); } catch (_) {} }
+  return { ok: true, scannedAt: s.scannedAt, indexBytes: body.index.length };
+}
+function driveSummary_() {
+  const s = PropertiesService.getScriptProperties().getProperty('DRIVE_SUMMARY');
+  return s ? JSON.parse(s) : null;
+}
+function driveIndex_() {
+  if (!accessConfig_()) return { ok: false, code: 'NOGATE', error: 'Turn on access control (setAccess) before the file list can be shown' };
+  const s = driveSummary_(), f = driveIndexFile_();
+  if (!s || !f) return { ok: false, code: 'NOSCAN', error: 'No scan uploaded yet' };
+  return { ok: true, scannedAt: s.scannedAt, data: f.getBlob().getDataAsString() };
+}
+
 /** Tells the dashboard whether the signed-in visitor may see the data. Returns only the visitor's own e-mail. */
 function whoami_(e) {
   const cfg = accessConfig_();

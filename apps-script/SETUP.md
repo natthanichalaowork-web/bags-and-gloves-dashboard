@@ -211,3 +211,16 @@ While the gate is on, the page no longer reads any published CSV. But those link
 - The first page of `index.html` still contains a saved snapshot (tasks, Shopee numbers up to 30 Sep). That snapshot is visible in the page source; the live data is not.
 
 **Changing the list later:** edit `EMAILS` in `setAccess()` and run it again (no redeploy needed). `clearAccess()` turns the gate off in the script.
+
+## Design drive tab (weekly scan of the Design share)
+
+The **Design drive** tab and the storage cards on the Overview come from an office PC that scans the Design
+share every week (see `drive-sync/README.md`). To turn it on:
+
+1. Paste the new `Code.gs`, run **`setupDriveSync`** and allow Google Drive access. Copy the key from the log
+   into `config.json` on the office PC (never into this repository).
+2. **Deploy → Manage deployments → ✏️ → New version → Deploy.**
+
+The scan is stored in one file, `design-drive-index.b64`, in the deploying account's Google Drive, and is served only
+to signed-in people on the marketing list (`?action=drive` and `?action=driveindex`). The file list is never served
+while access control is off.

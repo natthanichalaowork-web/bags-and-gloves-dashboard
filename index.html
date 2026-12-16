@@ -4866,6 +4866,9 @@ Object.assign(TH, {
   "Source: 03_Ads_Performance.": "ที่มา: 03_Ads_Performance", "* Partial month (data so far). Source: 03_Ads_Performance.": "* เดือนนี้ยังไม่ครบ (ข้อมูลถึงปัจจุบัน) · ที่มา: 03_Ads_Performance"
 });
 Object.assign(TH, {
+  "{r} received from Meta · {x} rejected": "รับจาก Meta {r} · ตัดออก {x}", "of {n} Facebook leads": "จากลีด Facebook {n} ราย", "Facebook lead follow-up (Contacts tab)": "การติดตามลีด Facebook (แท็บ Contacts)",
+  "Facebook leads per month (Leads Clean)": "ลีด Facebook รายเดือน (Leads Clean)", "No Facebook leads in this year": "ปีนี้ยังไม่มีลีด Facebook", "Logged in the Lead file as Facebook: {n}. Only leads logged there are scored for the KPI.": "บันทึกในไฟล์ Lead ว่ามาจาก Facebook: {n} ราย เฉพาะลีดที่บันทึกในไฟล์นั้นเท่านั้นที่นับคะแนน KPI",
+  "Stopped": "หยุดติดตาม",
   "Scorecard": "สกอร์การ์ด", "Performance scorecard": "สกอร์การ์ดผลงานทั้งหมด", "KPI year": "ปี KPI", "Loading…": "กำลังโหลด…", "refreshing…": "กำลังรีเฟรช…",
   "Live from your Google Sheets · refreshes every minute · updated {t} Bangkok": "ข้อมูลสดจาก Google Sheets · รีเฟรชทุกนาที · อัปเดต {t} น. (เวลาไทย)",
   "Department KPIs": "KPI ระดับแผนก", "Qualified B2B Leads": "ลีด B2B ที่มีคุณภาพ", "Cost per qualified lead": "ต้นทุนต่อลีดที่มีคุณภาพ (CPL)",
@@ -5929,6 +5932,9 @@ function renderScore(){
       <div class="card"><b>${esc(T("Qualified leads per month (3 points = 70–84)"))}</b>${scBars(series.slice(0, Math.max(upto + 1, 0)).map(s => [MON[+s.ym.slice(5) - 1], s.qualified, `${num(s.qualified)} / ${num(s.total)}`, s.qualified < 50]), maxQ, "No months to show yet")}
         <div class="note">${esc(T("Bar = qualified, figure = qualified / all leads logged. Red = below 50 (1 point)."))}</div></div>
       <div class="card"><b>${esc(T("Leads by source"))}</b>${scBars(scTop(lm.sources, 8))}<div class="note">${esc(T("Lead source is not the contact channel."))}</div></div>
+      ${F && F.cleanLeads ? (() => { const bm = F.cleanLeads.byMonth || {}, ms = Object.keys(bm).filter(k => k.startsWith(L.year + "-")).sort();
+        return `<div class="card"><b>${esc(T("Facebook leads per month (Leads Clean)"))}</b>${scBars(ms.map(k => [MON[+k.slice(5) - 1], bm[k]]), 0, "No Facebook leads in this year")}
+        <div class="note">${esc(T("Logged in the Lead file as Facebook: {n}. Only leads logged there are scored for the KPI.", { n: num((lm.sources || {}).Facebook || 0) }))}</div></div>`; })() : ""}
       <div class="card"><b>${esc(T("Why leads were not counted"))} (${num(lm.notCounted || 0)})</b>${scBars(scTop(lm.reasons, 8), 0, "Nothing excluded")}</div>
       <div class="card"><b>${esc(T("Data accuracy (target ≥95% complete)"))}</b>
         <div class="stat"><div class="n">${da.completePct == null ? "—" : da.completePct + "%"}</div><div class="h">${num(da.needsReview || 0)} ${esc(T("rows need review"))}</div></div>
@@ -5948,19 +5954,20 @@ function renderScore(){
 
   /* --- Facebook leads + email automation --- */
   if (F) {
-    const f = F.facebook || {}, m = F.email || {}, days = f.days || [], mx = Math.max(1, ...days.map(x => x.n));
+    const raw = F.facebook || {}, cl = F.cleanLeads && F.cleanLeads.total ? F.cleanLeads : null, f = cl || raw, m = F.email || {}, days = f.days || raw.days || [], mx = Math.max(1, ...days.map(x => x.n));
     h += `<h2>${esc(T("Facebook leads & email automation"))}</h2><div class="grid stats">
       ${scStat(num(f.today || 0), "Facebook leads today", f.lastLeadDate ? esc(T("last lead {d}", { d: f.lastLeadDate })) : "")}
-      ${scStat(num(f.last7 || 0), "Last 7 days", "")}${scStat(num(f.last30 || 0), "Last 30 days", "")}${scStat(num(f.total || 0), "All Facebook leads", "")}
-      ${scStat(num((F.cleanLeads || {}).hot || 0), "Hot leads (buy within 1 month)", `${num((F.cleanLeads || {}).total || 0)} ${esc(T("cleaned leads"))}`)}
+      ${scStat(num(f.last7 || 0), "Last 7 days", "")}${scStat(num(f.last30 || 0), "Last 30 days", "")}${scStat(num(f.total || 0), "All Facebook leads", cl ? esc(T("{r} received from Meta · {x} rejected", { r: num(raw.total || 0), x: num(cl.rejected || 0) })) : "")}
+      ${scStat(num((F.cleanLeads || {}).hot || 0), "Hot leads (buy within 1 month)", esc(T("of {n} Facebook leads", { n: num((F.cleanLeads || {}).total || 0) })))}
       ${scStat(num(m.sent || 0), "Emails sent", `${esc(T("mode"))} ${esc(m.mode || "—")}`)}
       ${scStat((m.clickRate ?? 0) + "%", "Click rate", `${num(m.clicks || 0)} ${esc(T("clicks"))} · ${num(m.lineClicks || 0)} LINE`)}
       ${scStat((m.replyRate ?? 0) + "%", "Reply rate", `${num(m.replies || 0)} ${esc(T("replies"))} · ${num(m.bounces || 0)} ${esc(T("bounces"))}`)}</div>
+      ${Object.keys(m.stages || {}).length ? `<div class="card" style="margin-top:12px"><b>${esc(T("Facebook lead follow-up (Contacts tab)"))}</b><div class="funnel" style="margin-top:8px">${Object.entries(m.stages).sort((a, b) => b[1] - a[1]).map(([n, v]) => `<div><b>${num(v)}</b><span>${esc(T(n))}</span></div>`).join("")}</div></div>` : ""}
       <div class="grid two" style="margin-top:12px"><div class="card"><b>${esc(T("Facebook leads, last 30 days"))}</b>
         <div style="display:flex;align-items:flex-end;gap:2px;height:80px;margin-top:8px" role="img" aria-label="${esc(T("Facebook leads per day, last 30 days"))}">${days.map(x => `<i title="${esc(x.d)}: ${x.n}" style="flex:1;min-width:2px;background:var(--brand);border-radius:2px 2px 0 0;height:${x.n ? Math.max(6, Math.round(x.n / mx * 100)) : 2}%;opacity:${x.n ? 1 : .25}"></i>`).join("")}</div>
         <div class="note">${days.length ? esc(days[0].d) + " → " + esc(days.at(-1).d) : ""}</div></div>
-      <div class="card"><b>${esc(T("Top campaigns"))}</b>${scBars((f.campaigns || []).slice(0, 6).map(c => [c.name, c.count]))}
-        <b style="display:block;margin-top:10px">${esc(T("Top ads"))}</b>${scBars((f.ads || []).slice(0, 5).map(c => [c.name, c.count]))}</div></div>
+      <div class="card"><b>${esc(T("Top campaigns"))}</b>${scBars((f.campaigns || raw.campaigns || []).slice(0, 6).map(c => [c.name, c.count]))}
+        <b style="display:block;margin-top:10px">${esc(T("Top ads"))}</b>${scBars((f.ads || raw.ads || []).slice(0, 5).map(c => [c.name, c.count]))}</div></div>
       ${m.errors7d || m.suppressed ? `<div class="note">${esc(T("Email errors in the last 7 days: {e} · suppressed contacts: {s}", { e: num(m.errors7d || 0), s: num(m.suppressed || 0) }))}</div>` : ""}
       ${(F.errors || []).length ? `<div class="note">${esc(T("Some tabs could not be read"))}: ${esc(F.errors.join("; "))}</div>` : ""}`;
   }

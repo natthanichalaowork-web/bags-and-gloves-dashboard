@@ -67,7 +67,7 @@ const CONFIG = {
   }
 };
 
-const SCRIPT_VERSION = '2026-12-16c';   // shown by ?action=health so you can tell which version is deployed
+const SCRIPT_VERSION = '2026-12-16d';   // shown by ?action=health so you can tell which version is deployed
 const SYNC_BUDGET_MS = 240000;          // a sync run stops after 4 minutes; the next run carries on
 const BACKUP_KEEP = 7;                  // daily "Backup yyyy-MM-dd" copies of the Tasks tab that are kept
 const LOG_KEEP = 300;                   // rows kept in the Sync log / Audit log tabs
@@ -1347,11 +1347,16 @@ const PERF_CFG = {
   // Lead Source (the "Ref. by" column). Order matters: the first match wins. Anything that matches none is reported as "not recognised".
   SOURCES: [
     ['Exhibition', /exhib|thaifex|foodex|foodx|propak|trade ?show|งานแสดง|นิทรรศการ|อีเวนต์|event/i],
-    ['LINE OA', /line|ไลน์/i],
+    ['LINE OA', /line|ไลน์|^@/i],                                              // '@Telltotake' is the LINE OA handle
     ['Website', /web|เว็บ|rfq|seo|alibaba|อาลีบาบา/i],
     ['Facebook', /facebook|fb\b|meta|เฟซ|instagram|\big\b/i],
     ['Google Ads', /google|adwords|sem\b|ads\b/i],
-    ['LinkedIn', /linkedin|ลิงก์อิน/i]
+    ['LinkedIn', /linkedin|ลิงก์อิน/i],
+    ['Email', /^e?-?mail\b|email|อีเมล|newsletter|edm\b/i],
+    ['Marketing activity', /^mkt\b|marketing|การตลาด|campaign|แคมเปญ/i],
+    // Marketing leads that a sales person typed in: the column holds the sales person's name instead of the channel (e.g. "Lit" = Litchy, "K.Woon").
+    // Edit this list when a new sales person logs leads. The channel is unknown, so these count as marketing but show under their own label.
+    ['Marketing (logged by Sales)', /^(lit|litchy|chommii|boonie|chompoo)\b|^k\.\s*\S+/i]
   ],
   SALES_SOURCED_RE: /sales|ฝ่ายขาย|approach|cold|outbound|visit|เข้าพบ|โทรหา|referral|แนะนำ/i,   // only decides the reason when NO marketing source is recognised (Website, LINE, Facebook... win even if Sales recorded the lead)
   B2C_RE: /b2c|consumer|retail customer|ผู้บริโภค|บุคคลทั่วไป|ลูกค้าทั่วไป|ใช้ในครัวเรือน|household/i,
@@ -1447,7 +1452,7 @@ function leadsReport_(year) {
     const d1 = perfDate_(perfPick_(r, C.d1)) || perfDate_(perfPick_(r, C.sent));
     const ym = d1 ? d1.slice(0, 7) : '';
     const ctype = perfPick_(r, C.ctype), industry = perfPick_(r, C.industry);
-    const ref = perfPick_(r, C.ref), status = perfPick_(r, C.status);
+    const ref = perfBlank_(perfPick_(r, C.ref)) ? '' : perfPick_(r, C.ref), status = perfPick_(r, C.status);   // "Select..." is an unfilled dropdown
     const src = perfSourceOf_(ref);
     const salesSourced = PERF_CFG.SALES_SOURCED_RE.test(ref);
     const value = Math.max(perfNum_(perfPick_(r, C.value)), perfNum_(perfPick_(r, C.sale)));
@@ -1593,18 +1598,32 @@ function fbReport_() {
     const days = []; for (let i = 29; i >= 0; i--) { const dd = new Date(Date.parse(today + 'T00:00:00Z') - i * 86400000).toISOString().slice(0, 10); days.push({ d: dd, n: daily[dd] || 0 }); }
     out.facebook = { total: total, today: today1, last7: d7, last30: d30, withPhone: withPhone, withEmail: withMail, lastLeadDate: last, campaigns: top(byCamp, 8), ads: top(byAd, 8), forms: top(byForm, 5), results: byRes, provinces: top(byProv, 8), platforms: byPlat, days: days };
   } catch (err) { out.errors.push('Meta Sources: ' + String(err && err.message || err)); }
-  try {                                                                       // quality of the cleaned leads
+  try {                                                                       // "Leads Clean" = the cleaned Facebook leads (the real Facebook lead list)
     const L = perfTable_(id, 'Leads Clean'), h = L.head;
-    const cBiz = perfCol_(h, ['business type']), cTim = perfCol_(h, ['timing']), cRole = perfCol_(h, ['buying role']), cVol = perfCol_(h, ['monthly volume']), cSt = perfCol_(h, ['status']);
-    const byBiz = {}, byStatus = {}; let n = 0, hot = 0;
+    const cId = perfCol_(h, ['lead id', 'leadid']), cName = perfCol_(h, ['name']), cAt = perfCol_(h, ['lead date', 'created at', 'createdat', 'date']),
+          cBiz = perfCol_(h, ['business type']), cTim = perfCol_(h, ['timing']), cRole = perfCol_(h, ['buying role']), cVol = perfCol_(h, ['monthly volume']), cSt = perfCol_(h, ['status']),
+          cCamp = perfCol_(h, ['campaign']), cAd = perfCol_(h, ['ad']), cForm = perfCol_(h, ['form']), cProv = perfCol_(h, ['province']);
+    const byBiz = {}, byStatus = {}, byCamp = {}, byAd = {}, byForm = {}, byProv = {}, byMonth = {}, daily = {}, seen = {};
+    let n = 0, hot = 0, today1 = 0, d7 = 0, d30 = 0, last = '', undated = 0;
     L.rows.forEach(function (r) {
-      if (!perfPick_(r, perfCol_(h, ['lead id'])) && !perfPick_(r, perfCol_(h, ['name']))) return; n++;
+      const lid = perfPick_(r, cId), nm = perfPick_(r, cName);
+      if (!lid && !nm) return;
+      if (lid) { if (seen[lid]) return; seen[lid] = true; }                  // the same Facebook lead imported twice counts once
+      n++;
+      const d = perfDate_(perfPick_(r, cAt));
+      if (d) {
+        byMonth[d.slice(0, 7)] = (byMonth[d.slice(0, 7)] || 0) + 1;
+        const age = perfDays_(d, today); if (age === 0) today1++; if (age >= 0 && age < 7) d7++; if (age >= 0 && age < 30) { d30++; daily[d] = (daily[d] || 0) + 1; } if (d > last) last = d;
+      } else undated++;
       perfCount_(byBiz, perfPick_(r, cBiz) || '(unknown)'); perfCount_(byStatus, perfPick_(r, cSt) || '(blank)');
+      perfCount_(byCamp, perfPick_(r, cCamp) || '(no campaign)'); perfCount_(byAd, perfPick_(r, cAd) || '(no ad)'); perfCount_(byForm, perfPick_(r, cForm) || '(no form)'); perfCount_(byProv, perfPick_(r, cProv) || '(unknown)');
       const t = perfPick_(r, cTim), role = perfPick_(r, cRole), vol = perfPick_(r, cVol);
       if (/within|1m|ทันที|เร็ว|this month|ภายใน|asap|ด่วน/i.test(t) || (/decider|purchas|owner|ผู้ตัดสินใจ|จัดซื้อ|เจ้าของ/i.test(role) && vol)) hot++;
     });
     const top = function (o, k) { return Object.keys(o).map(function (x) { return { name: x, count: o[x] }; }).sort(function (a, b) { return b.count - a.count; }).slice(0, k); };
-    out.cleanLeads = { total: n, hot: hot, byBusiness: top(byBiz, 8), byStatus: byStatus };
+    const days = []; for (let i = 29; i >= 0; i--) { const dd = new Date(Date.parse(today + 'T00:00:00Z') - i * 86400000).toISOString().slice(0, 10); days.push({ d: dd, n: daily[dd] || 0 }); }
+    out.cleanLeads = { total: n, today: today1, last7: d7, last30: d30, lastLeadDate: last, undated: undated, hot: hot, rejected: out.facebook ? Math.max(0, out.facebook.total - n) : null,
+      byBusiness: top(byBiz, 8), byStatus: byStatus, campaigns: top(byCamp, 8), ads: top(byAd, 8), forms: top(byForm, 5), provinces: top(byProv, 8), byMonth: byMonth, days: days };
   } catch (err) { out.errors.push('Leads Clean: ' + String(err && err.message || err)); }
   try {
     const email = { mode: '', templates: [], sent: 0, clicks: 0, lineClicks: 0, replies: 0, unsubscribes: 0, bounces: 0, sendLog7d: 0, suppressed: 0, errors7d: 0, stages: {}, approval: {} };

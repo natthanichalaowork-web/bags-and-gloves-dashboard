@@ -47,6 +47,10 @@ h2 .sub{font-weight:400;margin-left:6px}
 .stat .h{font-size:12px;color:var(--muted);margin-top:2px}
 .stat.late .n{color:var(--late)}
 .note{font-size:12px;color:var(--muted);margin-top:8px}
+.btn[hidden],#tabs button[hidden],#rqAside[hidden],.source-line[hidden]{display:none!important}
+.auth-box{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:#fff}
+.auth-box .who{background:rgba(255,255,255,.16);border-radius:99px;padding:5px 10px}
+.auth-box .msg{max-width:260px;font-size:12px;opacity:.9}
 #sc .card,#sc .note,#sc .warn,#sc .hbar span{overflow-wrap:anywhere}
 #sc h2{margin:22px 0 10px;font-size:17px}
 #sc select{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
@@ -429,6 +433,9 @@ h2{color:var(--navy);font-family:"Playfair Display","Noto Sans Thai",serif;font-
       <div class="source-line"><span class="source-chip loading" id="sourceStatus" role="status">Loading tasks…</span><span class="live-age" id="liveAge"></span><span id="subline"></span></div>
     </div>
     <div class="header-actions">
+      <span id="authBox" class="auth-box"></span>
+      <a class="btn" id="budgetBtn" target="_blank" rel="noopener" hidden>Marketing budget</a>
+      <a class="btn" id="planBtn" target="_blank" rel="noopener" hidden>Master plan</a>
       <button class="btn primary" id="newReqBtn" type="button">＋ New request</button>
       <a class="btn" id="addTaskBtn" target="_blank" rel="noopener">Add task (team)</a>
       <button class="btn" id="refreshBtn" type="button" aria-label="Refresh tasks now">Refresh now</button>
@@ -527,7 +534,7 @@ h2{color:var(--navy);font-family:"Playfair Display","Noto Sans Thai",serif;font-
         <form id="rqForm" novalidate></form>
         <div id="rqDone" class="hidden" role="status"></div>
       </div>
-      <aside>
+      <aside id="rqAside">
         <div class="card"><div class="section-head" style="margin-top:0"><h2 style="margin:0;font-size:16px">Who has capacity</h2><span class="sub">Live</span></div><div id="availRequest"></div></div>
         <div class="section-head"><h2 style="font-size:16px">Recent requests</h2><span class="sub">Status updates live</span></div>
         <div class="card" id="rqRecent"></div>
@@ -574,6 +581,12 @@ const SETTINGS = {
   // Request Desk web app (Google Apps Script). Paste the Web app URL here after following apps-script/SETUP.md.
   // Set: live updates every pollSeconds + the request form can send email. Empty: falls back to the published CSV.
   apiUrl: "https://script.google.com/macros/s/AKfycbyIOHNP49EVmdlFexY_Fc0hadluLmhOab2t3PxiODMe4I6liWW3MqodTHhWFltXU50HaQ/exec",
+  // Access: set googleClientId (a public OAuth client ID, see apps-script/SETUP.md) to turn the marketing-only gate on.
+  // With it set, only people signed in with a Google account on the script's list see the dashboard; everyone else sees only the Request form.
+  // Leave "" while setting up (everything stays visible and no sign-in is asked).
+  googleClientId: "",
+  budgetUrl: "https://script.google.com/a/bagglove.com/macros/s/AKfycby9dcPy2ueEmnGPAuamxgtolkm2xBdABgugWU0F0wF2J1DVZwnl/exec",   // Marketing budget page (company Google login)
+  masterPlanUrl: "https://docs.google.com/presentation/d/1cDOOhjimBHc14ytQwjsh7t0VDm69JjnHYO4XnySvHRY/edit",                              // 2027 Marketing Master Plan slides
   pollSeconds: 15,
   calendarPollSeconds: 300,
   csvPollSeconds: 60,
@@ -4869,6 +4882,10 @@ Object.assign(TH, {
   "{r} received from Meta · {x} rejected": "รับจาก Meta {r} · ตัดออก {x}", "of {n} Facebook leads": "จากลีด Facebook {n} ราย", "Facebook lead follow-up (Contacts tab)": "การติดตามลีด Facebook (แท็บ Contacts)",
   "Facebook leads per month (Leads Clean)": "ลีด Facebook รายเดือน (Leads Clean)", "No Facebook leads in this year": "ปีนี้ยังไม่มีลีด Facebook", "Logged in the Lead file as Facebook: {n}. Only leads logged there are scored for the KPI.": "บันทึกในไฟล์ Lead ว่ามาจาก Facebook: {n} ราย เฉพาะลีดที่บันทึกในไฟล์นั้นเท่านั้นที่นับคะแนน KPI",
   "Stopped": "หยุดติดตาม",
+  "Marketing budget": "งบการตลาด", "Master plan": "แผนหลัก", "Sign out": "ออกจากระบบ", "Marketing team: sign in to see the dashboard": "ทีมการตลาด: ลงชื่อเข้าใช้เพื่อดูแดชบอร์ด",
+  "This Google account is not on the marketing list": "บัญชี Google นี้ไม่อยู่ในรายชื่อทีมการตลาด", "Your sign-in expired. Please sign in again": "การลงชื่อเข้าใช้หมดอายุ กรุณาลงชื่อใหม่",
+  "Access list not set up yet (admin: run setAccess in the script)": "ยังไม่ได้ตั้งรายชื่อผู้เข้าใช้ (ผู้ดูแล: รัน setAccess ในสคริปต์)", "Could not check your access. Try again": "ตรวจสอบสิทธิ์ไม่ได้ ลองอีกครั้ง",
+  "Google sign-in could not load. Check your connection": "โหลดการลงชื่อเข้าใช้ Google ไม่ได้ ตรวจสอบอินเทอร์เน็ต",
   "Scorecard": "สกอร์การ์ด", "Performance scorecard": "สกอร์การ์ดผลงานทั้งหมด", "KPI year": "ปี KPI", "Loading…": "กำลังโหลด…", "refreshing…": "กำลังรีเฟรช…",
   "Live from your Google Sheets · refreshes every minute · updated {t} Bangkok": "ข้อมูลสดจาก Google Sheets · รีเฟรชทุกนาที · อัปเดต {t} น. (เวลาไทย)",
   "Department KPIs": "KPI ระดับแผนก", "Qualified B2B Leads": "ลีด B2B ที่มีคุณภาพ", "Cost per qualified lead": "ต้นทุนต่อลีดที่มีคุณภาพ (CPL)",
@@ -5661,6 +5678,74 @@ function designerRowsToTasks(rows){
 let lastDesignAt = 0, designFailed = false, designError = "";
 let lastSig = null, knownKeys = new Set(), pollTimer = 0, pollFails = 0, lastLoadAt = 0;
 const taskKey = t => [t.project, t.title, t.assignee].join("|");
+/* ---------- Access: Google sign-in, marketing list only ---------- */
+const AUTH = { token: "", email: "", allowed: false, note: "" };
+const gateOn = () => !!SETTINGS.googleClientId;
+const canSee = () => !gateOn() || AUTH.allowed;
+const apiUrlFor = (action, extra) => SETTINGS.apiUrl + "?action=" + action + (extra || "") + (AUTH.token ? "&idToken=" + encodeURIComponent(AUTH.token) : "") + "&cb=" + Date.now();
+const jwtExp = t => { try { return JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).exp || 0; } catch (_) { return 0; } };
+function applyAccess(){
+  const ok = canSee();
+  document.querySelectorAll("#tabs button").forEach(b => { b.hidden = !ok && b.dataset.tab !== "request"; });
+  ["#addTaskBtn", "#refreshBtn", "#rqAside"].forEach(s => { const el = $(s); if (el) el.hidden = !ok; });
+  const bb = $("#budgetBtn"), pb = $("#planBtn");
+  if (bb){ bb.hidden = !(ok && SETTINGS.budgetUrl); if (SETTINGS.budgetUrl) bb.href = SETTINGS.budgetUrl; }
+  if (pb){ pb.hidden = !(ok && SETTINGS.masterPlanUrl); if (SETTINGS.masterPlanUrl) pb.href = SETTINGS.masterPlanUrl; }
+  const sl = document.querySelector(".source-line"); if (sl) sl.hidden = !ok;
+  renderAuth();
+  if (!ok) showTab("request");
+}
+function renderAuth(){
+  const box = $("#authBox"); if (!box || !gateOn()) { if (box) box.innerHTML = ""; return; }
+  if (AUTH.allowed){
+    box.innerHTML = `<span class="who">✓ ${esc(AUTH.email)}</span><button class="btn" id="signOutBtn" type="button">${esc(T("Sign out"))}</button>`;
+    $("#signOutBtn").addEventListener("click", signOut);
+    return;
+  }
+  box.innerHTML = `<span id="gsiBtn"></span>${AUTH.note ? `<span class="msg">${esc(T(AUTH.note))}</span>` : `<span class="msg">${esc(T("Marketing team: sign in to see the dashboard"))}</span>`}`;
+  if (window.google && google.accounts && google.accounts.id) google.accounts.id.renderButton($("#gsiBtn"), { theme: "outline", size: "medium", text: "signin_with" });
+}
+function authLost(code){
+  AUTH.token = ""; AUTH.allowed = false; AUTH.email = "";
+  AUTH.note = code === "FORBIDDEN" ? "This Google account is not on the marketing list" : "Your sign-in expired. Please sign in again";
+  try { sessionStorage.removeItem("bg-idt"); } catch (_) {}
+  applyAccess();
+  if (code !== "FORBIDDEN" && window.google && google.accounts && google.accounts.id) { try { google.accounts.id.prompt(); } catch (_) {} }
+}
+function signOut(){
+  if (window.google && google.accounts && google.accounts.id) { try { google.accounts.id.disableAutoSelect(); } catch (_) {} }
+  AUTH.token = ""; AUTH.allowed = false; AUTH.email = ""; AUTH.note = "";
+  try { sessionStorage.removeItem("bg-idt"); } catch (_) {}
+  applyAccess();
+}
+async function verifyAccess(){
+  try {
+    const j = await (await fetch(apiUrlFor("whoami"))).json();
+    if (j.ok && j.allowed){ AUTH.allowed = true; AUTH.email = j.email || ""; AUTH.note = ""; }
+    else { AUTH.allowed = false; AUTH.email = ""; AUTH.token = ""; try { sessionStorage.removeItem("bg-idt"); } catch (_) {}
+      AUTH.note = j.configured === false ? "Access list not set up yet (admin: run setAccess in the script)" : "This Google account is not on the marketing list"; }
+  } catch (_) { AUTH.allowed = false; AUTH.note = "Could not check your access. Try again"; }
+  applyAccess();
+  if (AUTH.allowed){ loadSheetTasks(false).then(schedulePoll); loadShopee(); loadCalendar(); if (scActive()) loadScore(true); }
+}
+function onCredential(resp){
+  AUTH.token = resp && resp.credential || "";
+  try { sessionStorage.setItem("bg-idt", AUTH.token); } catch (_) {}
+  verifyAccess();
+}
+function initAuth(){
+  applyAccess();                                   // fail closed first: only the Request form until sign-in is confirmed
+  if (!gateOn() || !SETTINGS.apiUrl) return;
+  try { const t = sessionStorage.getItem("bg-idt"); if (t && jwtExp(t) > Date.now() / 1000 + 120){ AUTH.token = t; verifyAccess(); } } catch (_) {}
+  const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.async = true;
+  s.onload = () => {
+    google.accounts.id.initialize({ client_id: SETTINGS.googleClientId, callback: onCredential, auto_select: true, cancel_on_tap_outside: false });
+    renderAuth(); if (!AUTH.token) google.accounts.id.prompt();
+  };
+  s.onerror = () => { AUTH.note = "Google sign-in could not load. Check your connection"; renderAuth(); };
+  document.head.appendChild(s);
+  setInterval(() => { if (AUTH.allowed && jwtExp(AUTH.token) - Date.now() / 1000 < 600 && window.google && google.accounts && google.accounts.id) { try { google.accounts.id.prompt(); } catch (_) {} } }, 5 * 60 * 1000);
+}
 const pollMs = () => (SETTINGS.apiUrl ? SETTINGS.pollSeconds : SETTINGS.csvPollSeconds) * 1000;
 let toastTimer = 0;
 function toast(msg){
@@ -5669,10 +5754,10 @@ function toast(msg){
 }
 async function fetchRows(){
   if (SETTINGS.apiUrl){
-    const res = await fetch(SETTINGS.apiUrl + "?action=tasks&cb=" + Date.now());
+    const res = await fetch(apiUrlFor("tasks"));
     if (!res.ok) throw new Error("HTTP " + res.status);
     const j = await res.json();
-    if (!j.ok) throw new Error(j.error || "API error");
+    if (!j.ok){ if (j.code === "AUTH" || j.code === "FORBIDDEN") authLost(j.code); throw new Error(j.error || "API error"); }
     return j.rows;
   }
   const url = SETTINGS.tasksSheetCsv;
@@ -5684,11 +5769,13 @@ let designerVia = "";
 async function fetchDesignerTasks(){
   if (SETTINGS.apiUrl){            // the Apps Script reads the sheet directly, so a status you just saved is already there
     try {
-      const r = await fetch(SETTINGS.apiUrl + "?action=designer&cb=" + Date.now());
+      const r = await fetch(apiUrlFor("designer"));
       const j = r.ok ? await r.json() : null;
+      if (j && (j.code === "AUTH" || j.code === "FORBIDDEN")) authLost(j.code);
       if (j && j.ok && Array.isArray(j.rows) && j.rows.length > 1){ designerVia = "script"; return designerRowsToTasks(j.rows); }
     } catch (_) {}
   }
+  if (gateOn()) throw new Error("designer feed unavailable");   // never fall back to the public CSV while the gate is on
   designerVia = "csv";
   const res = await fetch(SETTINGS.designerSheetCsv);
   if (!res.ok) throw new Error("HTTP " + res.status);
@@ -5702,6 +5789,7 @@ async function fetchDesignerTasks(){
   return designerRowsToTasks(rows);
 }
 async function loadSheetTasks(manual = true){
+  if (!canSee()) return;
   const hasDesigner = !!SETTINGS.designerSheetCsv;
   if (!SETTINGS.apiUrl && !SETTINGS.tasksSheetCsv && !hasDesigner) return;
   if (manual){
@@ -5808,7 +5896,7 @@ let shopeeAt = 0, shopeeBusy = false;
 let shopeeViaScript = false;
 async function loadShopee(force = false){
   const every = (shopeeViaScript ? 60 : SETTINGS.shopeePollSeconds) * 1000;
-  if (shopeeBusy || (!SETTINGS.shopeeDailyCsv && !SETTINGS.apiUrl) || (!force && Date.now() - shopeeAt < every)) return;
+  if (!canSee() || shopeeBusy || (!SETTINGS.shopeeDailyCsv && !SETTINGS.apiUrl) || (!force && Date.now() - shopeeAt < every)) return;
   shopeeBusy = true; shopeeAt = Date.now();
   try {
     let daily, ads, cash; shopeeViaScript = false;
@@ -5821,26 +5909,27 @@ async function loadShopee(force = false){
       } catch (e) { console.warn("Shopee script feed failed, using the published CSV:", e); }
     }
     if (!shopeeViaScript) {
-      if (!SETTINGS.shopeeDailyCsv) throw new Error("no Shopee source");
+      if (gateOn() || !SETTINGS.shopeeDailyCsv) throw new Error("no Shopee source");   // no public CSV fallback while the gate is on
       [daily, ads, cash] = await Promise.all([fetchCsvRows(SETTINGS.shopeeDailyCsv), fetchCsvRows(SETTINGS.shopeeAdsCsv), fetchCsvRows(SETTINGS.shopeeCashCsv)]);
       SC.shopeeSrc = "live sheet";
     }
     applyShopee(daily, ads, cash);
     renderOverview(); renderKpis(); renderPerf(); if (scActive()) renderScore();
   } catch (e) { console.warn("Shopee sheet load failed:", e); }
-  if (SETTINGS.leadsSummaryCsv) loadLeads();
+  if (SETTINGS.leadsSummaryCsv && !gateOn()) loadLeads();
   shopeeBusy = false;
 }
 
 /* ---------- Live calendar (Apps Script feed from natthanicha's Google Calendar) ---------- */
 let calAt = 0, calBusy = false;
 async function loadCalendar(force = false){
-  if (!SETTINGS.apiUrl || calBusy || (!force && Date.now() - calAt < SETTINGS.calendarPollSeconds * 1000)) return;
+  if (!canSee() || !SETTINGS.apiUrl || calBusy || (!force && Date.now() - calAt < SETTINGS.calendarPollSeconds * 1000)) return;
   calBusy = true; calAt = Date.now();
   try {
-    const res = await fetch(SETTINGS.apiUrl + "?action=calendar&cb=" + Date.now());
+    const res = await fetch(apiUrlFor("calendar"));
     if (!res.ok) throw new Error("HTTP " + res.status);
     const j = await res.json();
+    if (j.code === "AUTH" || j.code === "FORBIDDEN") authLost(j.code);
     if (!j.ok || !Array.isArray(j.events)) throw new Error(j.error || "calendar feed not available");
     EVENTS = j.events.filter(e => e && /^\d{4}-\d{2}-\d{2}$/.test(e.d) && e.title);
     calendarLiveAt = new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" });
@@ -5864,15 +5953,16 @@ const scActive = () => !$("#tab-scorecard").classList.contains("hidden");
 async function scGet(action, extra){
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 25000);
   try {
-    const res = await fetch(SETTINGS.apiUrl + "?action=" + action + (extra || "") + "&cb=" + Date.now(), { signal: ctl.signal });
+    const res = await fetch(apiUrlFor(action, extra), { signal: ctl.signal });
     if (!res.ok) throw new Error("HTTP " + res.status);
     const j = await res.json();
+    if (j.code === "AUTH" || j.code === "FORBIDDEN") authLost(j.code);
     if (!j.ok || !j.data) throw new Error(j.error || "feed not available (redeploy the script)");
     return j.data;
   } finally { clearTimeout(to); }
 }
 async function loadScore(force = false){
-  if (!SETTINGS.apiUrl || SC.busy) return;
+  if (!canSee() || !SETTINGS.apiUrl || SC.busy) return;
   if (!force && SC.loadedAt && Date.now() - SC.loadedAt < 45000) return;
   SC.busy = true; SC.year ||= today.getFullYear();
   const jobs = [["leads", "&year=" + SC.year], ["fbleads", ""], ["ecom", ""]];
@@ -6079,6 +6169,7 @@ function setLang(l){
 }
 
 function showTab(name){
+  if (!canSee() && name !== "request") name = "request";
   document.querySelectorAll("#tabs button").forEach(x => {
     const on = x.dataset.tab === name;
     x.classList.toggle("on", on);
@@ -6352,6 +6443,7 @@ function init(){
   window.addEventListener("hashchange", route);
 
   applyStatic(); updateAssign();
+  initAuth();
   renderAll(); route();
   if (location.hash === "#request") showTab("request");
   loadSheetTasks(false).then(schedulePoll);

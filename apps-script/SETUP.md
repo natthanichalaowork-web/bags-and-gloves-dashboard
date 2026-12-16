@@ -184,3 +184,30 @@ The dashboard's **Scorecard** tab reads four feeds from the web app. They return
 **Lead sources (the "Ref. by" column).** Recognised: LINE OA (also `@handle`), Website, Facebook/Instagram, Google Ads, LinkedIn, Exhibition, Email ("Mail"), Marketing activity ("MKT") and "Marketing (logged by Sales)" for a sales person's name typed instead of a channel (Lit, K.xxx, Chompoo...). `Select...` counts as blank. To add a new channel or a new sales person's name, edit the `SOURCES` list in `PERF_CFG` and redeploy.
 
 **Facebook leads.** The "Leads Clean" tab of the Email automation file is the Facebook lead list. The Scorecard's Facebook numbers (today, 7 and 30 days, total, campaigns, ads, hot leads) come from it, de-duplicated by Lead ID. The raw "Meta Sources" tab is shown only as "received from Meta". Only leads logged in the Lead file are scored for the KPI.
+
+## Marketing-only access (Google sign-in) — script `2026-12-17a`
+
+Marketing team members sign in with their Google account and see the whole dashboard. Everyone else sees **only the Request work form**. The check is done by the script, so it holds even if someone calls the web app URL directly.
+
+**1. Create the Google sign-in client (once, about 5 minutes, free)**
+1. Open <https://console.cloud.google.com/> with a company Google account, create a project (e.g. "Marketing Hub").
+2. **APIs & Services → OAuth consent screen**: choose **Internal** if the company uses Google Workspace (only company accounts can sign in), fill in the app name, save.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID → Web application**.
+4. Under **Authorized JavaScript origins** add `https://natthanichalaowork-web.github.io` (no path, no trailing slash). Leave redirect URIs empty. Create.
+5. Copy the **Client ID** (ends with `.apps.googleusercontent.com`). It is not a secret.
+
+**2. Tell the script who is allowed (in the Apps Script editor only, do not commit these values)**
+1. Paste the latest `Code.gs`, then in `setAccess()` fill `CLIENT_ID` and `EMAILS`, save, and run `setAccess`. The values are stored in Script Properties.
+2. **Deploy → Manage deployments → ✏️ Edit → New version → Deploy**.
+3. `?action=health` should now show "Access control" ✔. From this moment the data feeds refuse anyone who is not signed in and on the list.
+
+**3. Turn the gate on in the page**
+Set `googleClientId` in `SETTINGS` (top of `index.html`) to the same Client ID and publish. Until you do, the page does not ask for sign-in.
+
+**4. Close the other doors (important)**
+While the gate is on, the page no longer reads any published CSV. But those links still work for anyone who has them, so also stop publishing them:
+- Tasks sheet, Shopee database, Lead summary: **File → Share → Publish to web → Stop publishing**.
+- Designer sheet and the lead/email/e-commerce files: set sharing to **Restricted** (the script runs as you, so it still reads them).
+- The first page of `index.html` still contains a saved snapshot (tasks, Shopee numbers up to 30 Sep). That snapshot is visible in the page source; the live data is not.
+
+**Changing the list later:** edit `EMAILS` in `setAccess()` and run it again (no redeploy needed). `clearAccess()` turns the gate off in the script.

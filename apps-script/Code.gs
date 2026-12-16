@@ -67,7 +67,7 @@ const CONFIG = {
   }
 };
 
-const SCRIPT_VERSION = '2026-12-16b';   // shown by ?action=health so you can tell which version is deployed
+const SCRIPT_VERSION = '2026-12-16c';   // shown by ?action=health so you can tell which version is deployed
 const SYNC_BUDGET_MS = 240000;          // a sync run stops after 4 minutes; the next run carries on
 const BACKUP_KEEP = 7;                  // daily "Backup yyyy-MM-dd" copies of the Tasks tab that are kept
 const LOG_KEEP = 300;                   // rows kept in the Sync log / Audit log tabs
@@ -1353,7 +1353,7 @@ const PERF_CFG = {
     ['Google Ads', /google|adwords|sem\b|ads\b/i],
     ['LinkedIn', /linkedin|ลิงก์อิน/i]
   ],
-  SALES_SOURCED_RE: /sales|ฝ่ายขาย|approach|cold|outbound|visit|เข้าพบ|โทรหา|referral|แนะนำ/i,   // found by the sales team themselves: not a marketing lead
+  SALES_SOURCED_RE: /sales|ฝ่ายขาย|approach|cold|outbound|visit|เข้าพบ|โทรหา|referral|แนะนำ/i,   // only decides the reason when NO marketing source is recognised (Website, LINE, Facebook... win even if Sales recorded the lead)
   B2C_RE: /b2c|consumer|retail customer|ผู้บริโภค|บุคคลทั่วไป|ลูกค้าทั่วไป|ใช้ในครัวเรือน|household/i,
 
   // ---- Inputs the sheets do not contain. Fill them in here (Code.gs) and redeploy. 0 / empty = "no data yet". ----
@@ -1464,8 +1464,7 @@ function leadsReport_(year) {
     // Qualified B2B Lead: every rule must pass (page 2 of the KPI document)
     let why = '';
     if (!okSource) why = 'No lead source';
-    else if (salesSourced) why = 'Found by Sales (not a marketing lead)';
-    else if (!src) why = 'Source not recognised';
+    else if (!src) why = salesSourced ? 'Found by Sales (not a marketing lead)' : 'Source not recognised';   // a recognised marketing source always counts, even when Sales typed the row in
     else if (PERF_CFG.B2C_RE.test(ctype)) why = 'B2C / consumer';
     else if (!typeNew) why = 'Existing customer';
     else if (!interest) why = 'No clear purchase intent';

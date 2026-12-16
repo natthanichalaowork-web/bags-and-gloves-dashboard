@@ -177,6 +177,6 @@ The dashboard's **Scorecard** tab reads four feeds from the web app. They return
    - `SKU` — `{ total: <SKUs>, complete: <SKUs with all 4 assets> }` (and `SKU_COMPLETE_ON` for the completion date)
    Until these are entered the matching KPI shows **N/A with the reason**, not zero.
 
-**How leads are counted (KPI 2027):** B2B, clear purchase intent, value ≥ 5,000 THB, a marketing source (LINE OA, Website, Facebook, Google Ads, LinkedIn, Exhibition, activity), new customer, one lead per company and need. Leads found by Sales, B2C, old customers and general inquiries are listed under "Why leads were not counted".
+**How leads are counted (KPI 2027):** B2B, clear purchase intent, value ≥ 5,000 THB, a marketing source (LINE OA, Website, Facebook, Google Ads, LinkedIn, Exhibition, activity), new customer, one lead per company and need. A lead whose "Ref. by" matches a marketing source counts as a marketing lead even when Sales typed it into the sheet; "Found by Sales" applies only when no marketing source is recognised. B2C, old customers and general inquiries are listed under "Why leads were not counted".
 
 **Real-time limits:** the dashboard polls every 60 s and the script caches each feed for 30 s. Facebook leads are only as fresh as the importer that fills the "Meta Sources" tab. Meta ad spend is not read automatically; enter it in `MARKETING_SPEND`.

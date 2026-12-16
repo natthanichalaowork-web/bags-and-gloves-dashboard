@@ -579,6 +579,9 @@ const SETTINGS = {
   shopeePollSeconds: 300,
   // Phase 1 Lead Database — summary "Dashboard" tab only (totals, no names or contact details). Never point this at the Leads tab.
   leadsSummaryCsv: "https://docs.google.com/spreadsheets/d/14I-RkM9BsUbYD6WuVNyQoMEQlZYMGrq2d2XtXxZIcko/export?format=csv&gid=850367475",
+  // More tabs of the same designer sheet (same columns), read by tab name. Add "2028" etc. here and in apps-script CONFIG.DESIGNER_TABS.
+  designerExtraTabs: ["2027"],
+  designerSheetId: "1VZjyodbbljTgY38JZPLnzcvxsmlD-sE0BCpBxEbDaCw",
   designerFrom: "2026-09-20",   // only designer rows published on/after this date   // Google only refreshes the published CSV every few minutes
   tasksSheetEdit: "https://docs.google.com/spreadsheets/d/11Xh4zGImypXjkDXm8GUeibSFFwUdgyKNTYzCBQnMeg8/edit"
 };
@@ -5646,7 +5649,14 @@ async function fetchDesignerTasks(){
   designerVia = "csv";
   const res = await fetch(SETTINGS.designerSheetCsv);
   if (!res.ok) throw new Error("HTTP " + res.status);
-  return designerRowsToTasks(parseCSV(await res.text()));
+  let rows = parseCSV(await res.text());
+  for (const tab of SETTINGS.designerExtraTabs || []){          // other tabs (2027...) of the same sheet; one failing tab never hides the others
+    try {
+      const r = await fetch(`https://docs.google.com/spreadsheets/d/${SETTINGS.designerSheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tab)}`);
+      if (r.ok) rows = rows.concat(parseCSV(await r.text()).slice(1));
+    } catch (_) {}
+  }
+  return designerRowsToTasks(rows);
 }
 async function loadSheetTasks(manual = true){
   const hasDesigner = !!SETTINGS.designerSheetCsv;

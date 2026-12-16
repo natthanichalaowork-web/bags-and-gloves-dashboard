@@ -42,6 +42,7 @@ const CONFIG = {
   // Designer Automation sheet: Tasks rows that have a "Designer ID" take their Status from it (see syncFromDesigner).
   DESIGNER_SHEET_ID: '1VZjyodbbljTgY38JZPLnzcvxsmlD-sE0BCpBxEbDaCw',
   DESIGNER_TAB: 'Communication Calendar',
+  DESIGNER_TABS: ['Communication Calendar', '2027'],   // every tab of the designer sheet that holds tasks (same columns); add '2028' etc. here when you create it
   DESIGNER_SYNC_MINUTES: 15,
 
   // Email when a task changes status (from the dashboard or by typing in the Tasks sheet).
@@ -66,7 +67,7 @@ const CONFIG = {
   }
 };
 
-const SCRIPT_VERSION = '2026-11-11b';   // shown by ?action=health so you can tell which version is deployed
+const SCRIPT_VERSION = '2026-12-16a';   // shown by ?action=health so you can tell which version is deployed
 const SYNC_BUDGET_MS = 240000;          // a sync run stops after 4 minutes; the next run carries on
 const BACKUP_KEEP = 7;                  // daily "Backup yyyy-MM-dd" copies of the Tasks tab that are kept
 const LOG_KEEP = 300;                   // rows kept in the Sync log / Audit log tabs
@@ -299,9 +300,10 @@ function setStatus_(b) {
   // else an exact (case-insensitive) match of the task name with a designer "Content" (only when it is unique).
   let did2 = did || (row >= 0 && C.did >= 0 ? String(rows[row][C.did] || '').trim() : '');
   let before = row >= 0 ? String(rows[row][C.status]) : '';
-  let designerDone = false, matchedByName = false, designerRowNo = 0, designerCell = null;
-  const dsh = SpreadsheetApp.openById(CONFIG.DESIGNER_SHEET_ID).getSheetByName(CONFIG.DESIGNER_TAB);
-  if (dsh) {
+  let designerDone = false, designerFound = false, matchedByName = false, designerRowNo = 0, designerCell = null;
+  const dshs = designerTabs_();
+  for (let ti = 0; ti < dshs.length && !designerFound; ti++) {
+    const dsh = dshs[ti];
     const dv = dsh.getDataRange().getValues();
     const dh = dv[0].map(function (h) { return String(h).trim().toLowerCase(); });
     const dId = dh.indexOf('task_id'), dSt = dh.indexOf('status'), dCo = dh.indexOf('content');
@@ -309,7 +311,7 @@ function setStatus_(b) {
       let hit = -1;
       if (did2) {
         for (let i = 1; i < dv.length && hit < 0; i++) if (String(dv[i][dId]).trim() === did2) hit = i;
-        if (hit < 0 && did) { if (row < 0) return { ok: false, error: 'Task not found in the designer sheet.' }; }
+        if (hit < 0 && did && row < 0 && ti === dshs.length - 1) return { ok: false, error: 'Task not found in the designer sheet.' };
       } else if (dCo >= 0 && b.title) {
         const found = [];
         for (let i = 1; i < dv.length; i++) {
@@ -318,6 +320,7 @@ function setStatus_(b) {
         if (found.length === 1) { hit = found[0]; matchedByName = true; }
       }
       if (hit >= 0) {
+        designerFound = true;
         if (String(dv[hit][dSt]).trim().toLowerCase() === 'cancelled') return { ok: false, error: 'This designer task is cancelled.' };
         if (!before) before = String(dv[hit][dSt]);
         const outStatus = DESIGNER_STATUS_OUT[status];
@@ -380,15 +383,20 @@ function designerFeed_() {
   const cache = CacheService.getScriptCache();
   const hit = cache.get('dfeed');
   if (hit) return JSON.parse(hit);
-  const sh = SpreadsheetApp.openById(CONFIG.DESIGNER_SHEET_ID).getSheetByName(CONFIG.DESIGNER_TAB);
-  if (!sh) throw new Error('Designer tab not found');
-  const vals = sh.getDataRange().getDisplayValues();
-  const head = vals[0].map(function (h) { return String(h).trim().toLowerCase(); });
+  const shs = designerTabs_();
+  if (!shs.length) throw new Error('Designer tab not found');
   const want = ['Task_ID', 'Publish_Date', 'Design_Due', 'Campaign', 'Content', 'Designer', 'Status', 'Priority'];
-  const idx = want.map(function (w) { return head.indexOf(w.toLowerCase()); });
-  if (idx.some(function (i) { return i < 0; })) throw new Error('Designer tab is missing a column');
-  const out = [want];
-  vals.slice(1).forEach(function (r) { if (String(r[idx[0]]).trim()) out.push(idx.map(function (i) { return r[i]; })); });
+  const out = [want], seen = {};
+  shs.forEach(function (sh) {
+    const vals = sh.getDataRange().getDisplayValues();
+    const head = vals[0].map(function (h) { return String(h).trim().toLowerCase(); });
+    const idx = want.map(function (w) { return head.indexOf(w.toLowerCase()); });
+    if (idx.some(function (i) { return i < 0; })) throw new Error('Designer tab "' + sh.getName() + '" is missing a column');
+    vals.slice(1).forEach(function (r) {
+      const id = String(r[idx[0]]).trim();
+      if (id && !seen[id]) { seen[id] = true; out.push(idx.map(function (i) { return r[i]; })); }
+    });
+  });
   try { cache.put('dfeed', JSON.stringify(out), 10); } catch (_) {}
   return out;
 }
@@ -661,6 +669,13 @@ function setCell_(sh, row, headerName, value) {
 }
 function safe_(v) { return v == null ? '' : String(v); }
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+/** Every designer tab that exists (same columns in each). */
+function designerTabs_() {
+  const ss = SpreadsheetApp.openById(CONFIG.DESIGNER_SHEET_ID);
+  const out = [];
+  (CONFIG.DESIGNER_TABS || [CONFIG.DESIGNER_TAB]).forEach(function (n) { const sh = ss.getSheetByName(n); if (sh) out.push(sh); });
+  return out;
+}
 function ss_() { return SpreadsheetApp.openById(CONFIG.TASKS_SHEET_ID); }
 function tasksSheet_() { const s = ss_(); return s.getSheetByName(CONFIG.TASKS_TAB) || s.getSheets()[0]; }
 function requestsSheet_() {
@@ -738,6 +753,8 @@ function normDate_(v) {
   const t = String(v == null ? '' : v).trim();
   let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (m) return m[1] + '-' + m[2] + '-' + m[3];
+  m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);                // 05/01/2027 = 5 Jan 2027 (day first)
+  if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
   m = t.match(/^(\d{1,2})\s+([A-Za-z]{3})[A-Za-z]*\.?\s+(\d{4})$/);
   if (m && MONTHS_[m[2].toLowerCase()]) return m[3] + '-' + ('0' + MONTHS_[m[2].toLowerCase()]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
   return '';
@@ -778,19 +795,24 @@ function syncDesignerCore_() {
     if (C[k] < 0) throw new Error('Tasks tab is missing the "' + k + '" column.');
   });
 
-  const dsh = SpreadsheetApp.openById(CONFIG.DESIGNER_SHEET_ID).getSheetByName(CONFIG.DESIGNER_TAB);
-  if (!dsh) throw new Error('Designer tab not found: ' + CONFIG.DESIGNER_TAB);
-  const dv = dsh.getDataRange().getValues();
-  if (dv.length < 6) throw new Error('Designer tab looks empty (' + Math.max(0, dv.length - 1) + ' rows). Sync skipped to protect the Tasks sheet.');
-  const dh = dv[0].map(function (h) { return String(h).trim().toLowerCase(); });
-  const D = {};
-  ['task_id', 'publish_date', 'design_due', 'campaign', 'content', 'designer', 'status', 'priority'].forEach(function (k) { D[k] = dh.indexOf(k); });
-  Object.keys(D).forEach(function (k) { if (D[k] < 0) throw new Error('Designer tab is missing the "' + k + '" column.'); });
+  const dshs = designerTabs_();
+  if (!dshs.length) throw new Error('Designer tab not found: ' + CONFIG.DESIGNER_TABS.join(', '));
+  const D = { task_id: 0, publish_date: 1, design_due: 2, campaign: 3, content: 4, designer: 5, status: 6, priority: 7 };
   const designer = {};
-  dv.slice(1).forEach(function (r) {
-    const id = String(r[D.task_id]).trim();
-    if (id) designer[id] = r;
+  let designerRows = 0;
+  dshs.forEach(function (dsh) {                                   // every designer tab (Communication Calendar, 2027, ...)
+    const dv = dsh.getDataRange().getValues();
+    const dh = dv[0].map(function (h) { return String(h).trim().toLowerCase(); });
+    const ix = Object.keys(D).map(function (k) { return dh.indexOf(k); });
+    Object.keys(D).forEach(function (k, n) { if (ix[n] < 0) throw new Error('Designer tab "' + dsh.getName() + '" is missing the "' + k + '" column.'); });
+    dv.slice(1).forEach(function (r) {
+      const id = String(r[ix[0]]).trim();
+      if (!id) return;
+      designerRows++;
+      if (!designer[id]) designer[id] = ix.map(function (i) { return r[i]; });
+    });
   });
+  if (designerRows < 5) throw new Error('Designer tab looks empty (' + designerRows + ' rows). Sync skipped to protect the Tasks sheet.');
 
   backupTasksOncePerDay_();
 
@@ -894,8 +916,8 @@ function onTasksEdit(e) {
     if (!cS || e.range.getColumn() > cS || e.range.getColumn() + e.range.getNumColumns() - 1 < cS) return;
     const first = Math.max(2, e.range.getRow()), last = Math.min(e.range.getRow() + e.range.getNumRows() - 1, first + 199);
     withLock_(function () {
-      const dsh = SpreadsheetApp.openById(CONFIG.DESIGNER_SHEET_ID).getSheetByName(CONFIG.DESIGNER_TAB);
-      if (!dsh) return;
+      const notified = {};
+      designerTabs_().forEach(function (dsh) {
       const dv = dsh.getDataRange().getValues();
       const dh = dv[0].map(function (h) { return String(h).trim().toLowerCase(); });
       const dId = dh.indexOf('task_id'), dSt = dh.indexOf('status'), dCo = dh.indexOf('content');
@@ -903,7 +925,8 @@ function onTasksEdit(e) {
       for (let r = first; r <= last; r++) {
         const status = statusFromText_(sh.getRange(r, cS).getValue());
         if (!status) continue;
-        if (last - first < 3) {                       // a few rows at most: never mass-mail from a paste
+        if (last - first < 3 && !notified[r]) {       // a few rows at most: never mass-mail from a paste
+          notified[r] = true;
           const oldText = e.oldValue !== undefined && e.range.getNumRows() === 1 ? statusFromText_(e.oldValue) : '';
           if (oldText !== status) {
             const cA = colIdx_(th, 'assignee') + 1, cP = colIdx_(th, 'project') + 1, cN = colIdx_(th, 'status note') + 1, cU = colIdx_(th, 'due') + 1;
@@ -929,6 +952,7 @@ function onTasksEdit(e) {
         safeSet_(dsh, hit + 1, dSt + 1, out);
         auditLog_('sheet edit', String(dv[hit][dId]), cur, status, 'tasks sheet -> designer sheet');
       }
+      });
       CacheService.getScriptCache().remove('rows'); CacheService.getScriptCache().remove('dfeed');
     }, 20000);
   } catch (err) {
@@ -941,7 +965,7 @@ function onDesignerEdit(e) {
   try {
     if (!e || !e.range) return;
     const dsh = e.range.getSheet();
-    if (dsh.getName() !== CONFIG.DESIGNER_TAB) return;
+    if (CONFIG.DESIGNER_TABS.indexOf(dsh.getName()) < 0) return;
     const dh = headerIndex_(dsh);
     const cS = dh.indexOf('status') + 1, cI = dh.indexOf('task_id') + 1;
     if (!cS || !cI || e.range.getColumn() > cS || e.range.getColumn() + e.range.getNumColumns() - 1 < cS) return;
@@ -1096,9 +1120,9 @@ function healthReport_(detail) {
     if (!PropertiesService.getScriptProperties().getProperty('EDIT_PASSCODE')) throw new Error('EDIT_PASSCODE not set');
   });
   run('Designer sheet readable', function () {
-    const sh = SpreadsheetApp.openById(CONFIG.DESIGNER_SHEET_ID).getSheetByName(CONFIG.DESIGNER_TAB);
-    if (!sh) throw new Error('tab not found');
-    return (sh.getLastRow() - 1) + ' rows';
+    const shs = designerTabs_();
+    if (!shs.length) throw new Error('tab not found');
+    return shs.map(function (sh) { return sh.getName() + ': ' + (sh.getLastRow() - 1) + ' rows'; }).join(', ');
   });
   run('Designer sync scheduled', function () {
     if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'syncFromDesigner'; })) throw new Error('not scheduled - run installDesignerSync()');

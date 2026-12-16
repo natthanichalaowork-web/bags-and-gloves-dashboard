@@ -152,3 +152,7 @@ The Tasks / Designer sheet columns are Table "typed" columns and the script is n
 1. Paste the latest `Code.gs`, run `setup`, then run `testTasksStatusColumn` and `diagnoseTypedColumns`.
 2. The log says which columns the script CAN / CANNOT write. For each CANNOT column: click the column header → **Column type → Plain text** (or *Dropdown* containing all 12 statuses), or right-click the table → **Convert to range**.
 3. Run `diagnoseTypedColumns` again until everything says CAN write.
+
+## More designer tabs (2027 etc.)
+
+The script and the dashboard read every tab listed in `CONFIG.DESIGNER_TABS` (default `['Communication Calendar', '2027']`) of the Designer Automation sheet. The tabs need the same columns. When you create a new tab (for example `2028`), add its name to `DESIGNER_TABS` in `Code.gs` and to `designerExtraTabs` in `index.html`, then redeploy.

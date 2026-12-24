@@ -67,7 +67,7 @@ const CONFIG = {
   }
 };
 
-const SCRIPT_VERSION = '2026-12-17b';   // shown by ?action=health so you can tell which version is deployed
+const SCRIPT_VERSION = '2026-12-24b';   // shown by ?action=health so you can tell which version is deployed
 const SYNC_BUDGET_MS = 240000;          // a sync run stops after 4 minutes; the next run carries on
 const BACKUP_KEEP = 7;                  // daily "Backup yyyy-MM-dd" copies of the Tasks tab that are kept
 const LOG_KEEP = 300;                   // rows kept in the Sync log / Audit log tabs
@@ -107,6 +107,7 @@ function doGet(e) {
   try {
     if (action === 'ping') return json_({ ok: true, time: new Date().toISOString() });
     if (action === 'whoami') return json_(whoami_(e));
+    if (action === 'aiConfig') return json_(aiConfig_(e && e.parameter && e.parameter.idToken));
     const gate = accessCheck_(e, action);                                     // everything below needs a Google sign-in on the marketing list (once setAccess() has been run)
     if (!gate.ok) return json_({ ok: false, code: gate.code, error: gate.error });
     if (action === 'calendar') return json_({ ok: true, events: calendarRows_(), serverTime: new Date().toISOString() });
@@ -123,19 +124,25 @@ function doGet(e) {
 }
 
 function doPost(e) {
-  const lock = LockService.getScriptLock();
+  const raw = (e && e.postData && e.postData.contents) || '';
+  let body, lock;
   try {
+    const isDrive = raw.indexOf('{"action":"driveSync"') === 0;
+    if (!isDrive) {
+      if (raw.length > 60000) return json_({ ok: false, error: 'Request too large' });
+      body = JSON.parse(raw);
+      // Long provider calls must not take the task/request writer lock.
+      if (body && body.action === 'aiChat') return json_(aiChat_(body));
+    }
+    lock = LockService.getScriptLock();
     lock.waitLock(20000);
-    const raw = (e && e.postData && e.postData.contents) || '';
-    if (raw.indexOf('{"action":"driveSync"') === 0) return json_(driveSync_(raw));   // weekly Design-drive upload from the office PC, checked by key
-    if (raw.length > 60000) return json_({ ok: false, error: 'Request too large' });
-    const body = JSON.parse(raw);
+    if (isDrive) return json_(driveSync_(raw));
     if (body && body.action === 'setStatus') return json_(setStatus_(body));
     return json_(submit_(body));
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message || err) });
   } finally {
-    try { lock.releaseLock(); } catch (_) {}
+    try { if (lock) lock.releaseLock(); } catch (_) {}
   }
 }
 
@@ -412,9 +419,12 @@ function designerFeed_() {
 
 function calendarRows_() {
   const cache = CacheService.getScriptCache();
-  const hit = cache.get('cal');
+  // A versioned key avoids serving rows cached before the visibility filter was added.
+  const cacheKey = 'cal:visibility-v2:' + CONFIG.CALENDAR_ID;
+  const hit = cache.get(cacheKey);
   if (hit) return JSON.parse(hit);
-  const cal = CalendarApp.getCalendarById(CONFIG.CALENDAR_ID) || CalendarApp.getDefaultCalendar();
+  const cal = CalendarApp.getCalendarById(CONFIG.CALENDAR_ID);
+  if (!cal) throw new Error('Configured marketing calendar is unavailable');
   const from = new Date(CONFIG.CALENDAR_FROM + 'T00:00:00+07:00');
   const to = new Date(Date.now() + CONFIG.CALENDAR_DAYS_AHEAD * 86400000);
   const byEmail = {};
@@ -422,6 +432,8 @@ function calendarRows_() {
   const day = function (dt) { return Utilities.formatDate(dt, CONFIG.TIMEZONE, 'yyyy-MM-dd'); };
   const out = [];
   cal.getEvents(from, to).forEach(function (ev) {
+    const visibility = ev.getVisibility();
+    if (visibility !== CalendarApp.Visibility.DEFAULT && visibility !== CalendarApp.Visibility.PUBLIC) return;
     const title = ev.getTitle();
     const cat = classifyEvent_(title);
     if (!cat) return;
@@ -443,7 +455,7 @@ function calendarRows_() {
     out.push(row);
   });
   out.sort(function (a, b) { return (a.d + (a.t || '00:00')).localeCompare(b.d + (b.t || '00:00')); });
-  try { cache.put('cal', JSON.stringify(out), 60); } catch (_) {}   // 100 KB cache limit: large calendars simply skip the cache
+  try { cache.put(cacheKey, JSON.stringify(out), 60); } catch (_) {}   // 100 KB cache limit: large calendars simply skip the cache
   return out;
 }
 
@@ -1142,7 +1154,8 @@ function healthReport_(detail) {
   run('Design drive weekly scan (run setupDriveSync, then the office PC job)', function () {
     if (!PropertiesService.getScriptProperties().getProperty('DRIVE_SYNC_KEY')) throw new Error('not set up - run setupDriveSync()');
     const s = driveSummary_(); if (!s) throw new Error('no scan received yet from the office PC');
-    const days = Math.floor((Date.now() - new Date(s.scannedAt).getTime()) / 86400000);
+    if (!driveIndexFile_()) throw new Error('scan index missing or trashed - check the office PC job');
+    const days = driveScanAgeDays_(s.scannedAt);
     if (days > 9) throw new Error('last scan ' + days + ' days ago - check last-run.log on the office PC');
     return 'last scan ' + days + ' day(s) ago';
   });
@@ -1835,7 +1848,13 @@ function setupDriveSync() {
 function driveIndexFile_() {
   const id = PropertiesService.getScriptProperties().getProperty('DRIVE_INDEX_FILE_ID');
   if (!id) return null;
-  try { return DriveApp.getFileById(id); } catch (_) { return null; }
+  try { const file = DriveApp.getFileById(id); return file.isTrashed() ? null : file; } catch (_) { return null; }
+}
+// Allow a little office-PC clock skew, but never mark a corrupt or future-dated scan healthy.
+function driveScanAgeDays_(scannedAt) {
+  const age = Date.now() - Date.parse(scannedAt);
+  if (!Number.isFinite(age) || age < -600000) throw new Error('invalid scan timestamp - check the office PC clock');
+  return Math.max(0, Math.floor(age / 86400000));
 }
 function driveSync_(raw) {
   let body;
@@ -1845,6 +1864,7 @@ function driveSync_(raw) {
   if (String(body.key || '') !== key) return { ok: false, error: 'Wrong sync key - copy it again from the setupDriveSync log' };
   const s = body.summary;
   if (!s || typeof s !== 'object' || !s.scannedAt || !(s.diskTotal > 0) || !(s.files >= 0)) return { ok: false, error: 'Missing or incomplete summary' };
+  try { driveScanAgeDays_(s.scannedAt); } catch (err) { return { ok: false, error: err.message }; }
   if (typeof body.index !== 'string' || body.index.length < 20 || !/^[A-Za-z0-9+/=]+$/.test(body.index)) return { ok: false, error: 'Missing or bad index' };
   // New file first, then drop the old one: a failed upload never leaves the dashboard without a list. createFile has no 10 MB setContent limit.
   const old = driveIndexFile_();
@@ -1870,4 +1890,147 @@ function whoami_(e) {
   if (!cfg) return { ok: true, configured: false, allowed: false };
   const email = verifyIdToken_(e && e.parameter && e.parameter.idToken, cfg), allowed = !!email && cfg.emails.indexOf(email) >= 0;
   return { ok: true, configured: true, allowed: allowed, email: allowed ? email : '' };
+}
+
+/* ================= Optional AI assistant: GPT and Claude =================
+   Credentials and models live only in Script Properties. The assistant has no tools,
+   never reads Sheets/Drive/Calendar, and never forwards dashboard data automatically.
+   Only authenticated, explicitly authorised AI users can make a billable request. */
+const AI_PROVIDER_SETTINGS = {
+  gpt: { key: 'OPENAI_API_KEY', model: 'OPENAI_MODEL' },
+  claude: { key: 'ANTHROPIC_API_KEY', model: 'ANTHROPIC_MODEL' }
+};
+const AI_MAX_MESSAGES = 12, AI_MAX_INPUT_CHARS = 16000, AI_MAX_MESSAGE_CHARS = 6000, AI_MAX_OUTPUT = 1000;
+function aiError_(code, error) { return { ok: false, code: code, error: error }; }
+function aiAccess_(token) {
+  const cfg = accessConfig_();
+  if (!cfg) return aiError_('AI_DISABLED', 'AI assistant is not enabled by the administrator.');
+  const email = verifyIdToken_(token, cfg);
+  if (!email) return aiError_('AUTH', 'Sign in with your Google account.');
+  if (cfg.emails.indexOf(email) < 0) return aiError_('FORBIDDEN', 'This account is not on the marketing access list.');
+  const p = PropertiesService.getScriptProperties();
+  if (String(p.getProperty('AI_ENABLED')).toLowerCase() !== 'true') return aiError_('AI_DISABLED', 'AI assistant is not enabled by the administrator.');
+  // Separate opt-in allow list prevents accidental spending by everyone with dashboard access.
+  const allowed = String(p.getProperty('AI_ALLOWED_EMAILS') || '').toLowerCase().split(/[\s,;]+/).filter(Boolean);
+  if (allowed.indexOf(email) < 0) return aiError_('AI_FORBIDDEN', 'This account is not authorised to use the AI assistant.');
+  return { ok: true, email: email, props: p };
+}
+function aiProvider_(provider, props) {
+  if (!Object.prototype.hasOwnProperty.call(AI_PROVIDER_SETTINGS, provider)) return null;
+  const s = AI_PROVIDER_SETTINGS[provider];
+  const key = String(props.getProperty(s.key) || '').trim();
+  const model = String(props.getProperty(s.model) || '').trim();
+  return { key: key, model: model, configured: !!key && !!model };
+}
+function aiConfig_(token) {
+  const gate = aiAccess_(token);
+  if (!gate.ok) return gate;
+  const providers = {};
+  Object.keys(AI_PROVIDER_SETTINGS).forEach(function (name) {
+    const c = aiProvider_(name, gate.props);
+    providers[name] = { configured: c.configured, model: c.model };
+  });
+  return { ok: true, providers: providers, maxMessageChars: AI_MAX_MESSAGE_CHARS };
+}
+function aiMessages_(value) {
+  if (!Array.isArray(value) || value.length < 1 || value.length > AI_MAX_MESSAGES) return null;
+  let chars = 0;
+  const out = [];
+  for (let i = 0; i < value.length; i++) {
+    const m = value[i], role = i % 2 === 0 ? 'user' : 'assistant';
+    if (!m || m.role !== role || typeof m.content !== 'string') return null;
+    const content = m.content.trim();
+    if (!content || content.length > AI_MAX_MESSAGE_CHARS) return null;
+    chars += content.length;
+    if (chars > AI_MAX_INPUT_CHARS) return null;
+    out.push({ role: role, content: content });
+  }
+  return out.length % 2 === 1 ? out : null;
+}
+function aiLimit_(props, key, def, max) {
+  const raw = Number(props.getProperty(key));
+  return Number.isInteger(raw) && raw > 0 ? Math.min(raw, max) : def;
+}
+function aiReserve_(email, props) {
+  // Atomic, persistent daily allowance; no lock is held during the network call.
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(3000)) return aiError_('AI_BUSY', 'AI assistant is busy. Try again later.');
+  try {
+    const day = Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyy-MM-dd');
+    let state = { day: day, total: 0, users: {} };
+    const old = props.getProperty('AI_RATE_STATE');
+    if (old) {
+      const parsed = JSON.parse(old);
+      if (parsed.day === day) state = parsed;
+    }
+    const uid = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, email, Utilities.Charset.UTF_8)
+      .map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+    const dailyLimit = aiLimit_(props, 'AI_DAILY_LIMIT', 30, 200);
+    const userLimit = aiLimit_(props, 'AI_USER_DAILY_LIMIT', 10, 100);
+    const n = Number(state.users[uid] || 0);
+    if (state.total >= dailyLimit || n >= userLimit) return aiError_('AI_LIMIT', 'The daily AI request allowance is used up. Try tomorrow.');
+    state.total++;
+    state.users[uid] = n + 1;
+    props.setProperty('AI_RATE_STATE', JSON.stringify(state));
+    return { ok: true };
+  } catch (_) {
+    return aiError_('AI_BUSY', 'The AI request allowance could not be checked. Try again later.');
+  } finally {
+    lock.releaseLock();
+  }
+}
+function aiChat_(body) {
+  const gate = aiAccess_(body && body.idToken);
+  if (!gate.ok) return gate;
+  const provider = body.provider;
+  const cfg = aiProvider_(provider, gate.props);
+  if (!cfg || !cfg.configured) return aiError_('AI_NOT_CONFIGURED', 'Selected model is not configured yet.');
+  const messages = aiMessages_(body.messages);
+  if (!messages) return aiError_('AI_INPUT', 'Chat is empty or too long. Start a new chat or shorten the message.');
+  const allowance = aiReserve_(gate.email, gate.props);
+  if (!allowance.ok) return allowance;
+  const system = 'You are a marketing work assistant for Bags and Gloves. Be practical and concise, respond in the language of the user, and distinguish supplied facts from assumptions. You do not have live access to the dashboard, company files, accounts, or actions. Never claim to have read or changed them. Do not request credentials, personal data or confidential information. No tools are available.';
+  let url, headers, payload;
+  if (provider === 'gpt') {
+    url = 'https://api.openai.com/v1/responses';
+    headers = { Authorization: 'Bearer ' + cfg.key };
+    payload = { model: cfg.model, instructions: system, input: messages, max_output_tokens: AI_MAX_OUTPUT, store: false };
+  } else {
+    url = 'https://api.anthropic.com/v1/messages';
+    headers = { 'x-api-key': cfg.key, 'anthropic-version': '2023-06-01' };
+    payload = { model: cfg.model, system: system, messages: messages, max_tokens: AI_MAX_OUTPUT };
+  }
+  try {
+    const response = UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', headers: headers,
+      payload: JSON.stringify(payload), muteHttpExceptions: true, followRedirects: false });
+    const status = response.getResponseCode();
+    if (status < 200 || status >= 300) {
+      // Never include the provider's raw error, headers, key or input in the browser response or logs.
+      if (status === 401 || status === 403) return aiError_('AI_KEY', 'Provider rejected the credentials or access. Ask the administrator to check the API account.');
+      if (status === 429 || status === 402) return aiError_('AI_PROVIDER_LIMIT', 'Provider limit or API credit issue. Check the provider account.');
+      if (status === 400 || status === 404) return aiError_('AI_MODEL', 'The provider could not use this model or request. Ask the administrator to check the model ID.');
+      return aiError_('AI_UPSTREAM', 'The provider is unavailable. Try again later.');
+    }
+    const j = JSON.parse(response.getContentText());
+    let parts = [];
+    if (provider === 'gpt') {
+      (Array.isArray(j.output) ? j.output : []).forEach(function (item) {
+        if (item.type !== 'message') return;
+        (Array.isArray(item.content) ? item.content : []).forEach(function (part) {
+          if (part.type === 'output_text' && typeof part.text === 'string') parts.push(part.text);
+          if (part.type === 'refusal' && typeof part.refusal === 'string') parts.push(part.refusal);
+        });
+      });
+    } else {
+      (Array.isArray(j.content) ? j.content : []).forEach(function (part) {
+        if (part.type === 'text' && typeof part.text === 'string') parts.push(part.text);
+      });
+    }
+    const text = parts.join('\n').trim();
+    if (!text) return aiError_('AI_EMPTY', 'The provider returned no text. Try a shorter request or another model.');
+    return { ok: true, provider: provider, model: cfg.model, text: text.slice(0, AI_MAX_MESSAGE_CHARS),
+      truncated: text.length > AI_MAX_MESSAGE_CHARS || (provider === 'gpt' ? j.status === 'incomplete' : j.stop_reason === 'max_tokens') };
+  } catch (_) {
+    return aiError_('AI_UPSTREAM', 'The provider did not return a usable response. Try again later.');
+  }
 }

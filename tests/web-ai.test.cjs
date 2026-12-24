@@ -12,6 +12,7 @@ function fixture(clipboard = async () => {}) {
     $:id=>{if(!elements.has(id))elements.set(id,make());return elements.get(id)},
     navigator:{clipboard:{writeText:async t=>{calls.push(t);return clipboard(t)}}},document:{querySelectorAll:()=>[]}});
   vm.runInContext(html.slice(html.indexOf('const WEB_AI_TEMPLATES ='),html.indexOf('/* ---------- Design drive: storage cards + table of contents ----------')),context);
+  vm.runInContext('webAiVerifiedToken="mock"',context);
   return {elements,calls,run:s=>vm.runInContext(s,context)};
 }
 test('web workspace templates and clipboard transfer only explicitly selected text',async()=>{
@@ -27,6 +28,11 @@ test('prompt clears on access loss and unauthorised copy is blocked',async()=>{
   assert.equal(f.elements.get('#webAiPrompt').value,''); assert.equal(f.elements.get('#webAiCopy').disabled,true);
   f.elements.get('#webAiPrompt').value='not authorised'; await f.run('webAiCopy()');
   assert.deepEqual(f.calls,[]);
+});
+test('a replaced token cannot use the workspace before verification',async()=>{
+  const f=fixture(); f.run('AUTH.token="other"; webAiTemplate("seo")');
+  assert.equal(f.elements.has('#webAiPrompt'),false);
+  await f.run('webAiCopy()'); assert.deepEqual(f.calls,[]);
 });
 test('clipboard denial falls back to selecting text, without network',async()=>{
   const f=fixture(async()=>{throw new Error('denied')});f.run('webAiTemplate("content")'); await f.run('webAiCopy()');

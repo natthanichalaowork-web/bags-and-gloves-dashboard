@@ -47,6 +47,16 @@ h2 .sub{font-weight:400;margin-left:6px}
 .stat .h{font-size:12px;color:var(--muted);margin-top:2px}
 .stat.late .n{color:var(--late)}
 .note{font-size:12px;color:var(--muted);margin-top:8px}
+/* Subscription-based AI workspace. No API integration or automatic data transfer. */
+.webai-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.webai-head h2{margin:0}.webai-badge{border:1px solid var(--line);border-radius:99px;padding:5px 10px;font-size:12px;color:var(--muted)}
+.webai-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:16px 0}
+.webai-provider{border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0;background:var(--bg)}
+.webai-provider h3{margin:0 0 6px;font-size:17px}.webai-provider p{margin:0 0 12px;color:var(--muted);font-size:13px}
+.webai-actions,.webai-templates{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.webai-prompt{font:inherit;display:block;width:100%;min-height:150px;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+#webAiStatus{min-height:1.4em}#tab-webai .btn:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:520px){.webai-grid{grid-template-columns:1fr}.webai-actions .btn{flex:1;text-align:center}}
 /* Design drive */
 .dd-cards{cursor:pointer}
 .dd-cards .card{transition:border-color .15s}
@@ -487,6 +497,7 @@ h2{color:var(--navy);font-family:"Playfair Display","Noto Sans Thai",serif;font-
     <button data-tab="adhoc">Ad-hoc impact</button>
     <button data-tab="performance">Performance</button>
     <button data-tab="drive">Design drive</button>
+    <button data-tab="webai" hidden>AI Workspace</button>
   </nav>
 
   <section id="tab-overview">
@@ -601,6 +612,41 @@ h2{color:var(--navy);font-family:"Playfair Display","Noto Sans Thai",serif;font-
       <div class="note">To open a folder: click Copy path, then in File Explorer press Ctrl+L, paste with Ctrl+V and press Enter. Works on the office network.</div>
     </div>
     <div id="dvBody"><div class="card empty" id="dvMsg">Loading the table of contents…</div></div>
+  </section>
+
+  <section id="tab-webai" class="hidden">
+    <div class="card">
+      <div class="webai-head">
+        <div><h2>AI Workspace</h2><div class="sub">Use your existing ChatGPT or Claude account</div></div>
+        <span class="webai-badge">No dashboard API charges</span>
+      </div>
+      <div class="webai-grid">
+        <div class="webai-provider"><h3>GPT · ChatGPT</h3><p>Analysis, planning, summaries and content.</p>
+          <a class="btn primary" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT ↗</a>
+        </div>
+        <div class="webai-provider"><h3>Claude</h3><p>Review, writing and coding with your signed-in account.</p>
+          <div class="webai-actions"><a class="btn primary" href="https://claude.ai/" target="_blank" rel="noopener noreferrer">Open Claude ↗</a>
+          <a class="btn" href="https://claude.ai/code" target="_blank" rel="noopener noreferrer">Claude Code ↗</a></div>
+        </div>
+      </div>
+      <div class="warn">Your message is not sent automatically. Copy it, open your chosen assistant and paste it yourself. Do not include confidential customer or company data. Your existing account usage limits still apply.</div>
+      <h3>Prepare a prompt</h3>
+      <div class="sub">Choose a template to replace the text, or write your own.</div>
+      <div class="webai-templates" aria-label="Prompt templates">
+        <button class="btn" type="button" data-web-ai-template="priorities">Plan priorities</button>
+        <button class="btn" type="button" data-web-ai-template="performance">Performance review</button>
+        <button class="btn" type="button" data-web-ai-template="content">Content brief</button>
+        <button class="btn" type="button" data-web-ai-template="leads">Lead quality</button>
+        <button class="btn" type="button" data-web-ai-template="seo">SEO and AEO review</button>
+        <button class="btn" type="button" data-web-ai-template="coding">Dashboard coding handoff</button>
+      </div>
+      <label for="webAiPrompt" class="sub">Your prompt</label>
+      <textarea id="webAiPrompt" class="webai-prompt" autocomplete="off" maxlength="6000" placeholder="Type or edit a prompt here…"></textarea>
+      <div class="webai-actions"><button id="webAiCopy" class="btn primary" type="button" disabled>Copy prompt</button>
+        <button id="webAiClear" class="btn" type="button" disabled>Clear prompt</button></div>
+      <div id="webAiStatus" class="note" role="status" aria-live="polite"></div>
+      <p class="note">Prompts are not saved in the dashboard and clear on sign-out. Copied text remains on your clipboard until you replace it. The optional paid API integration is on hold.</p>
+    </div>
   </section>
 
   <section id="tab-performance" class="hidden">
@@ -4656,6 +4702,25 @@ try {
   LANG = ["en", "th"].includes(saved) ? saved : (/^th/i.test(navigator.language || "") ? "th" : "en");
 } catch (_) {}
 const TH = {
+  "AI Workspace": "พื้นที่ทำงาน AI", "Use your existing ChatGPT or Claude account": "ใช้บัญชี ChatGPT หรือ Claude ที่มีอยู่", "No dashboard API charges": "ไม่มีค่า API จากแดชบอร์ด",
+  "Analysis, planning, summaries and content.": "วิเคราะห์ วางแผน สรุป และสร้างคอนเทนต์",
+  "Review, writing and coding with your signed-in account.": "ทบทวน เขียน และเขียนโค้ดด้วยบัญชีที่เข้าสู่ระบบ",
+  "Open ChatGPT ↗": "เปิด ChatGPT ↗", "Open Claude ↗": "เปิด Claude ↗", "Claude Code ↗": "Claude Code ↗",
+  "Your message is not sent automatically. Copy it, open your chosen assistant and paste it yourself. Do not include confidential customer or company data. Your existing account usage limits still apply.": "ระบบไม่ส่งข้อความอัตโนมัติ ให้คัดลอก เปิดผู้ช่วยที่เลือก และวางข้อความด้วยตนเอง ห้ามใส่ข้อมูลลูกค้าหรือข้อมูลบริษัทที่เป็นความลับ ขีดจำกัดบัญชีเดิมยังมีผล",
+  "Prepare a prompt": "เตรียมคำสั่ง", "Choose a template to replace the text, or write your own.": "เลือกเทมเพลตเพื่อแทนที่ข้อความ หรือเขียนเอง",
+  "Prompt templates": "เทมเพลตคำสั่ง", "Plan priorities": "วางแผนงานสำคัญ", "Performance review": "ทบทวนผลการตลาด",
+  "Content brief": "บรีฟคอนเทนต์", "Lead quality": "คุณภาพลีด", "SEO and AEO review": "ตรวจสอบ SEO และ AEO", "Dashboard coding handoff": "ส่งต่องานโค้ดแดชบอร์ด",
+  "Your prompt": "คำสั่งของคุณ", "Type or edit a prompt here…": "พิมพ์หรือแก้ไขคำสั่งที่นี่…", "Copy prompt": "คัดลอกคำสั่ง", "Clear prompt": "ล้างคำสั่ง",
+  "Prompt copied. Paste it in your chosen assistant.": "คัดลอกคำสั่งแล้ว ให้วางในผู้ช่วยที่เลือก",
+  "Select and copy the prompt manually.": "เลือกและคัดลอกคำสั่งด้วยตนเอง",
+  "Prompts are not saved in the dashboard and clear on sign-out. Copied text remains on your clipboard until you replace it. The optional paid API integration is on hold.": "แดชบอร์ดไม่บันทึกคำสั่งและล้างเมื่อออกจากระบบ ข้อความที่คัดลอกจะอยู่ในคลิปบอร์ดจนกว่าจะแทนที่ การเชื่อมต่อ API แบบเสียค่าใช้จ่ายถูกพักไว้",
+  "Help me prioritise this week's marketing work. Ask for deadlines and constraints, then return an action list with owners and measurable outcomes.": "ช่วยจัดลำดับงานการตลาดสัปดาห์นี้ ถามกำหนดส่งและข้อจำกัด แล้วสรุปงาน ผู้รับผิดชอบ และผลลัพธ์ที่วัดได้",
+  "Review the marketing figures I will provide. Separate verified outcomes from estimates; flag missing data, anomalies and three next actions.": "ทบทวนตัวเลขการตลาดที่ฉันจะส่งให้ แยกผลจริงจากประมาณการ ระบุข้อมูลที่ขาด ความผิดปกติ และสามขั้นตอนถัดไป",
+  "Turn my brief into a content plan with audience, hook, key message, CTA and deliverables. Do not invent unsupported product claims.": "เปลี่ยนบรีฟเป็นแผนคอนเทนต์ พร้อมกลุ่มเป้าหมาย ฮุก ประเด็นหลัก CTA และชิ้นงาน ห้ามสร้างคำกล่าวอ้างสินค้าที่ไม่มีหลักฐาน",
+  "Analyse the anonymised lead data I will provide. Separate platform events from unique qualified opportunities, quotes and orders. Suggest practical follow-ups.": "วิเคราะห์ข้อมูลลีดที่ไม่ระบุตัวบุคคล แยกเหตุการณ์แพลตฟอร์มจากโอกาสที่ไม่ซ้ำและผ่านการคัดกรอง ใบเสนอราคา และคำสั่งซื้อ แนะนำการติดตาม",
+  "Review the public website pages I will share for SEO and answer-engine visibility. Prioritise evidence-backed fixes and verification steps.": "ตรวจสอบหน้าเว็บไซต์สาธารณะที่ฉันจะส่งให้ด้าน SEO และการค้นหาด้วย AI จัดลำดับการแก้ไขตามหลักฐานและวิธีตรวจสอบ",
+  "Continue the dashboard from the shared GitHub repository. Read AGENTS.md and docs/HANDOFF.md if present; check the latest commits and tests, create a task branch and do not merge or deploy without review.": "ทำแดชบอร์ดต่อจาก GitHub ที่ใช้ร่วมกัน อ่าน AGENTS.md และ docs/HANDOFF.md หากมี ตรวจสอบคอมมิตและการทดสอบล่าสุด สร้างบรานช์ใหม่ ห้ามรวมโค้ดหรือเผยแพร่ก่อนตรวจสอบ",
+
   /* header + tabs */
   "Bags and Gloves · Marketing operations": "Bags and Gloves · งานปฏิบัติการการตลาด",
   "Bags and Gloves — Marketing Team": "Bags and Gloves — ทีมการตลาด",
@@ -5772,7 +5837,11 @@ function applyAccess(){
   if (pb){ pb.hidden = !(ok && SETTINGS.masterPlanUrl); if (SETTINGS.masterPlanUrl) pb.href = SETTINGS.masterPlanUrl; }
   const sl = document.querySelector(".source-line"); if (sl) sl.hidden = !ok;
   renderAuth();
+  const webAiBtn = document.querySelector('[data-tab="webai"]');
+  if (webAiBtn) webAiBtn.hidden = !webAiAuthorized();
+  if (!webAiAuthorized()) webAiClear();
   if (!ok){ try { dvClear(); } catch (_) {} showTab("request"); }
+  else if (!webAiAuthorized() && !$("#tab-webai").classList.contains("hidden")) showTab("overview");
 }
 function renderAuth(){
   const box = $("#authBox"); if (!box || !gateOn()) { if (box) box.innerHTML = ""; return; }
@@ -5808,7 +5877,9 @@ async function verifyAccess(){
   if (AUTH.allowed){ loadSheetTasks(false).then(schedulePoll); loadShopee(); loadCalendar(); loadDriveSummary(); if (scActive()) loadScore(true); }
 }
 function onCredential(resp){
-  AUTH.token = resp && resp.credential || "";
+  const nextToken = resp && resp.credential || "";
+  if (nextToken !== AUTH.token) { AUTH.allowed = false; webAiClear(); }
+  AUTH.token = nextToken;
   try { sessionStorage.setItem("bg-idt", AUTH.token); } catch (_) {}
   verifyAccess();
 }
@@ -6244,6 +6315,7 @@ function setLang(l){
   localize(); fillFilters(); applyStatic();
   buildForm(); restoreForm(snap); renderExtra(); restoreForm(snap); updateAssign();
   renderAll();
+  $("#webAiStatus").textContent = "";
   if (DV.summary) renderDriveCards();
   if (DV.idx) renderDriveIndex();
   if (lastDone && !$("#rqDone").classList.contains("hidden")) showDone(...lastDone);
@@ -6251,17 +6323,67 @@ function setLang(l){
 
 function showTab(name){
   if (!canSee() && name !== "request") name = "request";
+  if (name === "webai" && !webAiAuthorized()) name = canSee() ? "overview" : "request";
   document.querySelectorAll("#tabs button").forEach(x => {
     const on = x.dataset.tab === name;
     x.classList.toggle("on", on);
     if (on) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current");
   });
-  ["overview", "scorecard", "projects", "board", "calendar", "request", "adhoc", "performance", "drive"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== name));
+  ["overview", "scorecard", "projects", "board", "calendar", "request", "adhoc", "performance", "drive", "webai"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== name));
   if (name === "scorecard") { renderScore(); loadScore(false); }
   if (name === "drive") loadDriveIndex();
   if (name === "request" && location.hash !== "#request") history.replaceState(null, "", "#request");
   else if (name !== "request" && location.hash === "#request") history.replaceState(null, "", location.pathname + location.search);
   window.scrollTo({ top: 0 });
+}
+
+/* ---------- Browser AI workspace (local draft only; no provider API) ---------- */
+const WEB_AI_TEMPLATES = Object.freeze({
+  priorities: "Help me prioritise this week's marketing work. Ask for deadlines and constraints, then return an action list with owners and measurable outcomes.",
+  performance: "Review the marketing figures I will provide. Separate verified outcomes from estimates; flag missing data, anomalies and three next actions.",
+  content: "Turn my brief into a content plan with audience, hook, key message, CTA and deliverables. Do not invent unsupported product claims.",
+  leads: "Analyse the anonymised lead data I will provide. Separate platform events from unique qualified opportunities, quotes and orders. Suggest practical follow-ups.",
+  seo: "Review the public website pages I will share for SEO and answer-engine visibility. Prioritise evidence-backed fixes and verification steps.",
+  coding: "Continue the dashboard from the shared GitHub repository. Read AGENTS.md and docs/HANDOFF.md if present; check the latest commits and tests, create a task branch and do not merge or deploy without review."
+});
+let webAiGeneration = 0;
+const webAiAuthorized = () => gateOn() && AUTH.allowed && !!AUTH.token;
+function webAiRefresh(){
+  const q = $("#webAiPrompt"), hasText = webAiAuthorized() && !!q.value.trim();
+  $("#webAiCopy").disabled = !hasText;
+  $("#webAiClear").disabled = !webAiAuthorized() || !q.value;
+}
+function webAiClear(){
+  webAiGeneration++;
+  $("#webAiPrompt").value = "";
+  $("#webAiStatus").textContent = "";
+  webAiRefresh();
+}
+function webAiTemplate(id){
+  if (!webAiAuthorized() || !Object.hasOwn(WEB_AI_TEMPLATES,id)) return;
+  const q = $("#webAiPrompt");
+  q.value = T(WEB_AI_TEMPLATES[id]);
+  $("#webAiStatus").textContent = "";
+  webAiRefresh(); q.focus();
+}
+async function webAiCopy(){
+  const q = $("#webAiPrompt"), prompt = q.value.trim(), generation = webAiGeneration;
+  if (!webAiAuthorized() || !prompt) return;
+  try {
+    await navigator.clipboard.writeText(prompt);
+    if (generation === webAiGeneration && webAiAuthorized()) $("#webAiStatus").textContent = T("Prompt copied. Paste it in your chosen assistant.");
+  } catch (_) {
+    if (generation !== webAiGeneration || !webAiAuthorized()) return;
+    q.focus(); q.select();
+    $("#webAiStatus").textContent = T("Select and copy the prompt manually.");
+  }
+}
+function initWebAi(){
+  $("#webAiPrompt").addEventListener("input", () => { $("#webAiStatus").textContent = ""; webAiRefresh(); });
+  $("#webAiClear").addEventListener("click", () => { if (webAiAuthorized()) webAiClear(); });
+  $("#webAiCopy").addEventListener("click", webAiCopy);
+  document.querySelectorAll("[data-web-ai-template]").forEach(b => b.addEventListener("click", () => webAiTemplate(b.dataset.webAiTemplate)));
+  webAiRefresh();
 }
 
 /* ---------- Design drive: storage cards + table of contents ----------
@@ -6670,6 +6792,7 @@ function init(){
   $("#refreshBtn").addEventListener("click", () => { loadSheetTasks(true); loadShopee(true); loadCalendar(true); if (scActive()) loadScore(true); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastLoadAt > pollMs()) loadSheetTasks(false).then(schedulePoll); });
   initRequestForm();
+  initWebAi();
   $("#langBtn").addEventListener("click", () => setLang(LANG === "en" ? "th" : "en"));
   window.addEventListener("hashchange", route);
 

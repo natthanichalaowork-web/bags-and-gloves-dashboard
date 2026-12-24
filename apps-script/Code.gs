@@ -67,7 +67,7 @@ const CONFIG = {
   }
 };
 
-const SCRIPT_VERSION = '2026-12-17b';   // shown by ?action=health so you can tell which version is deployed
+const SCRIPT_VERSION = '2026-12-24a';   // shown by ?action=health so you can tell which version is deployed
 const SYNC_BUDGET_MS = 240000;          // a sync run stops after 4 minutes; the next run carries on
 const BACKUP_KEEP = 7;                  // daily "Backup yyyy-MM-dd" copies of the Tasks tab that are kept
 const LOG_KEEP = 300;                   // rows kept in the Sync log / Audit log tabs
@@ -412,9 +412,12 @@ function designerFeed_() {
 
 function calendarRows_() {
   const cache = CacheService.getScriptCache();
-  const hit = cache.get('cal');
+  // A versioned key avoids serving rows cached before the visibility filter was added.
+  const cacheKey = 'cal:visibility-v2:' + CONFIG.CALENDAR_ID;
+  const hit = cache.get(cacheKey);
   if (hit) return JSON.parse(hit);
-  const cal = CalendarApp.getCalendarById(CONFIG.CALENDAR_ID) || CalendarApp.getDefaultCalendar();
+  const cal = CalendarApp.getCalendarById(CONFIG.CALENDAR_ID);
+  if (!cal) throw new Error('Configured marketing calendar is unavailable');
   const from = new Date(CONFIG.CALENDAR_FROM + 'T00:00:00+07:00');
   const to = new Date(Date.now() + CONFIG.CALENDAR_DAYS_AHEAD * 86400000);
   const byEmail = {};
@@ -422,6 +425,8 @@ function calendarRows_() {
   const day = function (dt) { return Utilities.formatDate(dt, CONFIG.TIMEZONE, 'yyyy-MM-dd'); };
   const out = [];
   cal.getEvents(from, to).forEach(function (ev) {
+    const visibility = ev.getVisibility();
+    if (visibility !== CalendarApp.Visibility.DEFAULT && visibility !== CalendarApp.Visibility.PUBLIC) return;
     const title = ev.getTitle();
     const cat = classifyEvent_(title);
     if (!cat) return;
@@ -443,7 +448,7 @@ function calendarRows_() {
     out.push(row);
   });
   out.sort(function (a, b) { return (a.d + (a.t || '00:00')).localeCompare(b.d + (b.t || '00:00')); });
-  try { cache.put('cal', JSON.stringify(out), 60); } catch (_) {}   // 100 KB cache limit: large calendars simply skip the cache
+  try { cache.put(cacheKey, JSON.stringify(out), 60); } catch (_) {}   // 100 KB cache limit: large calendars simply skip the cache
   return out;
 }
 
@@ -1142,7 +1147,8 @@ function healthReport_(detail) {
   run('Design drive weekly scan (run setupDriveSync, then the office PC job)', function () {
     if (!PropertiesService.getScriptProperties().getProperty('DRIVE_SYNC_KEY')) throw new Error('not set up - run setupDriveSync()');
     const s = driveSummary_(); if (!s) throw new Error('no scan received yet from the office PC');
-    const days = Math.floor((Date.now() - new Date(s.scannedAt).getTime()) / 86400000);
+    if (!driveIndexFile_()) throw new Error('scan index missing or trashed - check the office PC job');
+    const days = driveScanAgeDays_(s.scannedAt);
     if (days > 9) throw new Error('last scan ' + days + ' days ago - check last-run.log on the office PC');
     return 'last scan ' + days + ' day(s) ago';
   });
@@ -1835,7 +1841,13 @@ function setupDriveSync() {
 function driveIndexFile_() {
   const id = PropertiesService.getScriptProperties().getProperty('DRIVE_INDEX_FILE_ID');
   if (!id) return null;
-  try { return DriveApp.getFileById(id); } catch (_) { return null; }
+  try { const file = DriveApp.getFileById(id); return file.isTrashed() ? null : file; } catch (_) { return null; }
+}
+// Allow a little office-PC clock skew, but never mark a corrupt or future-dated scan healthy.
+function driveScanAgeDays_(scannedAt) {
+  const age = Date.now() - Date.parse(scannedAt);
+  if (!Number.isFinite(age) || age < -600000) throw new Error('invalid scan timestamp - check the office PC clock');
+  return Math.max(0, Math.floor(age / 86400000));
 }
 function driveSync_(raw) {
   let body;
@@ -1845,6 +1857,7 @@ function driveSync_(raw) {
   if (String(body.key || '') !== key) return { ok: false, error: 'Wrong sync key - copy it again from the setupDriveSync log' };
   const s = body.summary;
   if (!s || typeof s !== 'object' || !s.scannedAt || !(s.diskTotal > 0) || !(s.files >= 0)) return { ok: false, error: 'Missing or incomplete summary' };
+  try { driveScanAgeDays_(s.scannedAt); } catch (err) { return { ok: false, error: err.message }; }
   if (typeof body.index !== 'string' || body.index.length < 20 || !/^[A-Za-z0-9+/=]+$/.test(body.index)) return { ok: false, error: 'Missing or bad index' };
   // New file first, then drop the old one: a failed upload never leaves the dashboard without a list. createFile has no 10 MB setContent limit.
   const old = driveIndexFile_();

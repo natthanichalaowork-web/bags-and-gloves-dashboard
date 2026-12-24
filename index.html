@@ -5839,7 +5839,7 @@ function applyAccess(){
   renderAuth();
   const webAiBtn = document.querySelector('[data-tab="webai"]');
   if (webAiBtn) webAiBtn.hidden = !webAiAuthorized();
-  if (!webAiAuthorized()) webAiClear();
+  if (!webAiAuthorized()) { if (!AUTH.allowed || !AUTH.token) webAiVerifiedToken = ""; webAiClear(); }
   if (!ok){ try { dvClear(); } catch (_) {} showTab("request"); }
   else if (!webAiAuthorized() && !$("#tab-webai").classList.contains("hidden")) showTab("overview");
 }
@@ -5867,9 +5867,10 @@ function signOut(){
   applyAccess();
 }
 async function verifyAccess(){
+  const checkedToken = AUTH.token;
   try {
     const j = await (await fetch(apiUrlFor("whoami"))).json();
-    if (j.ok && j.allowed){ AUTH.allowed = true; AUTH.email = j.email || ""; AUTH.note = ""; }
+    if (j.ok && j.allowed){ AUTH.allowed = true; AUTH.email = j.email || ""; AUTH.note = ""; if (checkedToken === AUTH.token) webAiVerifiedToken = checkedToken; }
     else { AUTH.allowed = false; AUTH.email = ""; AUTH.token = ""; try { sessionStorage.removeItem("bg-idt"); } catch (_) {}
       AUTH.note = j.configured === false ? "Access list not set up yet (admin: run setAccess in the script)" : "This Google account is not on the marketing list"; }
   } catch (_) { AUTH.allowed = false; AUTH.note = "Could not check your access. Try again"; }
@@ -5878,7 +5879,7 @@ async function verifyAccess(){
 }
 function onCredential(resp){
   const nextToken = resp && resp.credential || "";
-  if (nextToken !== AUTH.token) { AUTH.allowed = false; webAiClear(); }
+  if (nextToken !== AUTH.token) { webAiVerifiedToken = ""; webAiClear(); }
   AUTH.token = nextToken;
   try { sessionStorage.setItem("bg-idt", AUTH.token); } catch (_) {}
   verifyAccess();
@@ -6346,8 +6347,8 @@ const WEB_AI_TEMPLATES = Object.freeze({
   seo: "Review the public website pages I will share for SEO and answer-engine visibility. Prioritise evidence-backed fixes and verification steps.",
   coding: "Continue the dashboard from the shared GitHub repository. Read AGENTS.md and docs/HANDOFF.md if present; check the latest commits and tests, create a task branch and do not merge or deploy without review."
 });
-let webAiGeneration = 0;
-const webAiAuthorized = () => gateOn() && AUTH.allowed && !!AUTH.token;
+let webAiGeneration = 0, webAiVerifiedToken = "";
+const webAiAuthorized = () => gateOn() && AUTH.allowed && !!AUTH.token && AUTH.token === webAiVerifiedToken;
 function webAiRefresh(){
   const q = $("#webAiPrompt"), hasText = webAiAuthorized() && !!q.value.trim();
   $("#webAiCopy").disabled = !hasText;

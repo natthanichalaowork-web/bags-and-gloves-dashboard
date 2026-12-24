@@ -47,6 +47,24 @@ h2 .sub{font-weight:400;margin-left:6px}
 .stat .h{font-size:12px;color:var(--muted);margin-top:2px}
 .stat.late .n{color:var(--late)}
 .note{font-size:12px;color:var(--muted);margin-top:8px}
+/* AI assistant */
+.ai-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ai-head h2{margin:0}.ai-providers{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.ai-provider{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg)}
+.ai-provider strong{display:block}.ai-provider .sub{display:block;margin-top:2px}
+.ai-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+.ai-controls select,.ai-form textarea{font:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:10px}
+.ai-model{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.ai-transcript{min-height:230px;max-height:52vh;overflow:auto;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.ai-empty{margin:auto;text-align:center;max-width:330px}.ai-message{max-width:88%;padding:10px 13px;border:1px solid var(--line);background:var(--card);border-radius:12px;overflow-wrap:anywhere}
+.ai-user{align-self:flex-end;background:var(--brand-soft)}.ai-assistant{align-self:flex-start}
+.ai-message-label{font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px}.ai-message-body{white-space:pre-wrap;font-size:14px}
+.ai-form{margin-top:12px}.ai-form textarea{display:block;width:100%;resize:vertical;min-height:100px}
+.ai-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px}
+.ai-starters{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.ai-starters button{font-size:12px}
+.ai-error{color:var(--late);font-size:13px;margin-top:8px}.ai-error:empty,.ai-status:empty{display:none}
+.ai-form button:disabled,.ai-controls button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:520px){.ai-providers{grid-template-columns:1fr}.ai-message{max-width:95%}.ai-transcript{max-height:45vh}.ai-controls{align-items:stretch}}
 /* Design drive */
 .dd-cards{cursor:pointer}
 .dd-cards .card{transition:border-color .15s}
@@ -487,6 +505,7 @@ h2{color:var(--navy);font-family:"Playfair Display","Noto Sans Thai",serif;font-
     <button data-tab="adhoc">Ad-hoc impact</button>
     <button data-tab="performance">Performance</button>
     <button data-tab="drive">Design drive</button>
+    <button data-tab="assistant" hidden>AI Assistant</button>
   </nav>
 
   <section id="tab-overview">
@@ -601,6 +620,40 @@ h2{color:var(--navy);font-family:"Playfair Display","Noto Sans Thai",serif;font-
       <div class="note">To open a folder: click Copy path, then in File Explorer press Ctrl+L, paste with Ctrl+V and press Enter. Works on the office network.</div>
     </div>
     <div id="dvBody"><div class="card empty" id="dvMsg">Loading the table of contents…</div></div>
+  </section>
+
+  <section id="tab-assistant" class="hidden">
+    <div class="card">
+      <div class="ai-head">
+        <div><h2>AI Assistant</h2><div class="sub">Two models, one workspace</div></div>
+        <button class="btn" type="button" id="aiRefresh">Refresh connections</button>
+      </div>
+      <div class="ai-providers">
+        <div class="ai-provider"><strong>GPT · OpenAI</strong><span class="sub" id="aiGptState">Not configured</span></div>
+        <div class="ai-provider"><strong>Claude · Anthropic</strong><span class="sub" id="aiClaudeState">Not configured</span></div>
+      </div>
+      <div class="warn">Only the messages you type in this chat are sent to the selected provider. No dashboard data is attached automatically. Do not enter confidential information or customer details. API requests may incur separate charges.</div>
+      <div class="ai-controls">
+        <label for="aiProvider">Model provider</label>
+        <select id="aiProvider"><option value="gpt">GPT</option><option value="claude">Claude</option></select>
+        <span id="aiModel" class="ai-model">Not configured</span>
+        <button class="btn" type="button" id="aiNew">New chat</button>
+        <button class="btn" type="button" id="aiCopy">Copy reply</button>
+      </div>
+      <div class="ai-transcript" id="aiTranscript" role="log" aria-live="polite"></div>
+      <div class="ai-starters" aria-label="Example questions">
+        <button class="btn" type="button" data-ai-prompt="Help me plan this week's marketing priorities.">Plan priorities</button>
+        <button class="btn" type="button" data-ai-prompt="Draft a short marketing performance summary from the figures I will provide.">Write a performance summary</button>
+        <button class="btn" type="button" data-ai-prompt="Help me turn a marketing brief into clear next steps.">Review a brief</button>
+      </div>
+      <form class="ai-form" id="aiForm">
+        <label for="aiPrompt">Your message</label>
+        <textarea id="aiPrompt" maxlength="6000" placeholder="Ask GPT or Claude…" required></textarea>
+        <div class="ai-actions"><span class="sub">Chats stay in this tab and clear when you sign out.</span><button class="btn primary" type="submit" id="aiSend">Send message</button></div>
+      </form>
+      <div id="aiStatus" class="note ai-status" role="status"></div>
+      <div id="aiError" class="ai-error" role="alert"></div>
+    </div>
   </section>
 
   <section id="tab-performance" class="hidden">
@@ -4676,6 +4729,28 @@ const TH = {
   "Design folder": "โฟลเดอร์ Design", "98% of the used space": "98% ของพื้นที่ที่ใช้อยู่",
   "Files": "ไฟล์", "in 9,911 folders": "ใน 9,911 โฟลเดอร์",
   "Biggest: 01 BAGS": "ใหญ่สุด: 01 BAGS",
+  "AI Assistant": "ผู้ช่วย AI", "Two models, one workspace": "สองโมเดลในพื้นที่ทำงานเดียว", "Refresh connections": "ตรวจสอบการเชื่อมต่อ",
+  "Checking…": "กำลังตรวจสอบ…", "Configured": "ตั้งค่าแล้ว", "Not configured": "ยังไม่ได้ตั้งค่า",
+  "Model provider": "ผู้ให้บริการโมเดล", "New chat": "แชตใหม่", "Copy reply": "คัดลอกคำตอบ",
+  "Only the messages you type in this chat are sent to the selected provider. No dashboard data is attached automatically. Do not enter confidential information or customer details. API requests may incur separate charges.": "ส่งเฉพาะข้อความที่คุณพิมพ์ไปยังผู้ให้บริการที่เลือก ระบบไม่แนบข้อมูลแดชบอร์ดโดยอัตโนมัติ ไม่ควรกรอกข้อมูลลับหรือรายละเอียดลูกค้า การใช้ API อาจมีค่าใช้จ่ายแยกต่างหาก",
+  "Start a conversation. GPT and Claude keep separate chats in this tab.": "เริ่มการสนทนา GPT และ Claude แยกประวัติแชตภายในหน้านี้",
+  "You": "คุณ", "Working on your request…": "กำลังประมวลผล…", "Your message": "ข้อความของคุณ", "Ask GPT or Claude…": "ถาม GPT หรือ Claude…",
+  "Plan priorities": "วางแผนงานสำคัญ", "Write a performance summary": "สรุปผลการตลาด", "Review a brief": "ทบทวนบรีฟ",
+  "Help me plan this week's marketing priorities.": "ช่วยวางแผนงานการตลาดที่สำคัญในสัปดาห์นี้",
+  "Draft a short marketing performance summary from the figures I will provide.": "ร่างสรุปผลการตลาดจากตัวเลขที่ฉันจะส่งให้",
+  "Help me turn a marketing brief into clear next steps.": "ช่วยเปลี่ยนบรีฟการตลาดเป็นขั้นตอนการทำงานที่ชัดเจน",
+  "Chats stay in this tab and clear when you sign out.": "ประวัติแชตอยู่ในหน้านี้และจะถูกล้างเมื่อออกจากระบบ",
+  "Send message": "ส่งข้อความ", "Checking connections…": "กำลังตรวจสอบการเชื่อมต่อ…",
+  "Configured connections are checked when you send a message.": "ระบบตรวจสอบการใช้งานจริงเมื่อคุณส่งข้อความ",
+  "Ask your administrator to configure the API accounts.": "กรุณาให้ผู้ดูแลตั้งค่าบัญชี API",
+  "AI assistant is not enabled by the administrator.": "ผู้ดูแลยังไม่ได้เปิดใช้งานผู้ช่วย AI",
+  "This account is not authorised to use the AI assistant.": "บัญชีนี้ยังไม่ได้รับสิทธิ์ใช้ผู้ช่วย AI",
+  "Sign in again to access the AI assistant.": "เข้าสู่ระบบอีกครั้งเพื่อใช้ผู้ช่วย AI",
+  "AI assistant is not deployed or could not be reached.": "ยังไม่ได้เผยแพร่ผู้ช่วย AI หรือไม่สามารถเชื่อมต่อได้",
+  "Enter a message of up to 6,000 characters.": "กรุณากรอกข้อความไม่เกิน 6,000 ตัวอักษร",
+  "The response reached its output limit. Ask a follow-up if needed.": "คำตอบถึงขีดจำกัดแล้ว หากจำเป็นให้ถามเพิ่มเติม",
+  "AI request failed. Check the connection and try again.": "ไม่สามารถส่งคำขอ AI ได้ กรุณาตรวจสอบการเชื่อมต่อและลองอีกครั้ง",
+  "Reply copied.": "คัดลอกคำตอบแล้ว", "Select and copy the reply manually.": "เลือกและคัดลอกคำตอบด้วยตนเอง",
   "Design drive": "ไดรฟ์ Design", "Open the table of contents →": "เปิดสารบัญ →", "Design drive – table of contents": "ไดรฟ์ Design – สารบัญ",
   "Search any folder or file name… (e.g. logo, HDPE, ThaiFex, ใบมีด)": "ค้นหาชื่อโฟลเดอร์หรือไฟล์… (เช่น logo, HDPE, ThaiFex, ใบมีด)",
   "Search the Design drive": "ค้นหาในไดรฟ์ Design", "Loading the table of contents…": "กำลังโหลดสารบัญ…",
@@ -5772,7 +5847,8 @@ function applyAccess(){
   if (pb){ pb.hidden = !(ok && SETTINGS.masterPlanUrl); if (SETTINGS.masterPlanUrl) pb.href = SETTINGS.masterPlanUrl; }
   const sl = document.querySelector(".source-line"); if (sl) sl.hidden = !ok;
   renderAuth();
-  if (!ok){ try { dvClear(); } catch (_) {} showTab("request"); }
+  const aiBtn = document.querySelector('[data-tab="assistant"]'); if (aiBtn) aiBtn.hidden = !aiAuthorized();
+  if (!ok){ try { dvClear(); aiClear(); } catch (_) {} showTab("request"); }
 }
 function renderAuth(){
   const box = $("#authBox"); if (!box || !gateOn()) { if (box) box.innerHTML = ""; return; }
@@ -5808,11 +5884,11 @@ async function verifyAccess(){
       AUTH.note = j.configured === false ? "Access list not set up yet (admin: run setAccess in the script)" : "This Google account is not on the marketing list"; }
   } catch (_) { if (token !== AUTH.token) return; AUTH.allowed = false; AUTH.verifiedToken = ""; AUTH.note = "Could not check your access. Try again"; }
   applyAccess();
-  if (AUTH.allowed){ loadSheetTasks(false).then(schedulePoll); loadShopee(); loadCalendar(); loadDriveSummary(); if (!$("#tab-drive").classList.contains("hidden")) loadDriveIndex(); if (scActive()) loadScore(true); }
+  if (AUTH.allowed){ loadSheetTasks(false).then(schedulePoll); loadShopee(); loadCalendar(); loadDriveSummary(); if (!$("#tab-drive").classList.contains("hidden")) loadDriveIndex(); if (!$("#tab-assistant").classList.contains("hidden")) aiLoadConfig(); if (scActive()) loadScore(true); }
 }
 function onCredential(resp){
   const token = resp && resp.credential || "";
-  if (token !== AUTH.token) { try { dvClear(); } catch (_) {} }
+  if (token !== AUTH.token) { try { dvClear(); aiClear(); } catch (_) {} }
   AUTH.token = token;
   try { sessionStorage.setItem("bg-idt", AUTH.token); } catch (_) {}
   verifyAccess();
@@ -6251,22 +6327,166 @@ function setLang(l){
   renderAll();
   if (DV.summary) renderDriveCards();
   if (DV.idx) renderDriveIndex();
+  aiRender();
   if (lastDone && !$("#rqDone").classList.contains("hidden")) showDone(...lastDone);
 }
 
 function showTab(name){
   if (!canSee() && name !== "request") name = "request";
+  if (name === "assistant" && !aiAuthorized()) name = "request";
   document.querySelectorAll("#tabs button").forEach(x => {
     const on = x.dataset.tab === name;
     x.classList.toggle("on", on);
     if (on) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current");
   });
-  ["overview", "scorecard", "projects", "board", "calendar", "request", "adhoc", "performance", "drive"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== name));
+  ["overview", "scorecard", "projects", "board", "calendar", "request", "adhoc", "performance", "drive", "assistant"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== name));
   if (name === "scorecard") { renderScore(); loadScore(false); }
   if (name === "drive") loadDriveIndex();
+  if (name === "assistant") aiLoadConfig();
   if (name === "request" && location.hash !== "#request") history.replaceState(null, "", "#request");
   else if (name !== "request" && location.hash === "#request") history.replaceState(null, "", location.pathname + location.search);
   window.scrollTo({ top: 0 });
+}
+
+/* ---------- Optional, signed-in AI assistant (no automatic dashboard context) ---------- */
+const AI = { provider: "gpt", providers: {}, history: { gpt: [], claude: [] }, generation: 0, pending: false, loading: false, status: "", errors: "" };
+const aiAuthorized = () => gateOn() && AUTH.allowed && !!AUTH.token && AUTH.token === AUTH.verifiedToken;
+const aiName = provider => provider === "claude" ? "Claude" : "GPT";
+function aiClear(){
+  AI.generation++; AI.provider = "gpt"; AI.providers = {}; AI.history = { gpt: [], claude: [] };
+  AI.pending = false; AI.loading = false; AI.status = ""; AI.errors = "";
+  const q = $("#aiPrompt"); if (q) q.value = "";
+  aiRender();
+}
+function aiRender(){
+  if (!$("#aiTranscript")) return;
+  const authorised = aiAuthorized();
+  const provider = AI.provider;
+  const p = AI.providers[provider];
+  $("#aiProvider").value = provider;
+  $("#aiProvider").disabled = !authorised || AI.pending;
+  $("#aiRefresh").disabled = !authorised || AI.loading || AI.pending;
+  $("#aiNew").disabled = !authorised || AI.pending;
+  $("#aiPrompt").disabled = !authorised || !p?.configured || AI.pending;
+  $("#aiSend").disabled = !authorised || !p?.configured || AI.pending;
+  $("#aiCopy").disabled = !authorised || !AI.history[provider].some(m => m.role === "assistant");
+  const badge = name => {
+    const q = AI.providers[name];
+    return AI.loading ? T("Checking…") : q?.configured ? T("Configured") : T("Not configured");
+  };
+  $("#aiGptState").textContent = badge("gpt");
+  $("#aiClaudeState").textContent = badge("claude");
+  $("#aiModel").textContent = p?.configured ? p.model : T("Not configured");
+  $("#aiStatus").textContent = AI.status ? T(AI.status) : "";
+  $("#aiError").textContent = AI.errors ? T(AI.errors) : "";
+  const log = $("#aiTranscript");
+  log.replaceChildren();
+  const append = (role, content) => {
+    const article = document.createElement("article");
+    article.className = "ai-message " + (role === "user" ? "ai-user" : "ai-assistant");
+    const name = document.createElement("div");
+    name.className = "ai-message-label";
+    name.textContent = role === "user" ? T("You") : aiName(provider);
+    const body = document.createElement("div");
+    body.className = "ai-message-body";
+    body.textContent = content;
+    article.append(name, body);
+    log.append(article);
+  };
+  if (!AI.history[provider].length && !AI.pending) {
+    const welcome = document.createElement("p");
+    welcome.className = "sub ai-empty";
+    welcome.textContent = T("Start a conversation. GPT and Claude keep separate chats in this tab.");
+    log.append(welcome);
+  }
+  AI.history[provider].forEach(m => append(m.role, m.content));
+  if (AI.pending) append("assistant", T("Working on your request…"));
+  log.scrollTop = log.scrollHeight;
+}
+async function aiLoadConfig(){
+  if (!aiAuthorized() || AI.loading || AI.pending) { aiRender(); return; }
+  const generation = AI.generation, token = AUTH.token;
+  const current = () => generation === AI.generation && token === AUTH.token && aiAuthorized();
+  AI.loading = true; AI.errors = ""; AI.status = "Checking connections…"; aiRender();
+  try {
+    const j = await (await fetch(apiUrlFor("aiConfig"))).json();
+    if (!current()) return;
+    if (!j.ok) {
+      AI.providers = {}; AI.status = "";
+      AI.errors = j.code === "AI_DISABLED" ? "AI assistant is not enabled by the administrator." :
+        j.code === "AI_FORBIDDEN" ? "This account is not authorised to use the AI assistant." :
+        j.code === "AUTH" || j.code === "FORBIDDEN" ? "Sign in again to access the AI assistant." : "AI assistant is not deployed or could not be reached.";
+      return;
+    }
+    AI.providers = j.providers || {};
+    if (!AI.providers[AI.provider]?.configured && AI.providers.claude?.configured) AI.provider = "claude";
+    if (!AI.providers[AI.provider]?.configured && AI.providers.gpt?.configured) AI.provider = "gpt";
+    AI.status = Object.values(AI.providers).some(p => p.configured) ? "Configured connections are checked when you send a message." : "Ask your administrator to configure the API accounts.";
+  } catch (_) {
+    if (current()) { AI.status = ""; AI.errors = "AI assistant is not deployed or could not be reached."; }
+  } finally { if (current()) { AI.loading = false; aiRender(); } }
+}
+function aiSelectProvider(provider){
+  if (AI.pending || !["gpt", "claude"].includes(provider)) return;
+  AI.provider = provider; AI.errors = "";
+  $("#aiPrompt").value = "";
+  aiRender();
+}
+function aiHistoryForSend(history, prompt){
+  // Keep recent complete turns within server limits; never mix the two providers.
+  const list = history.slice(-10).concat({role: "user", content: prompt});
+  while (list.length > 1 && list.reduce((n,m) => n + m.content.length, 0) > 16000) list.splice(0,2);
+  return list;
+}
+async function aiSend(event){
+  event.preventDefault();
+  if (!aiAuthorized() || AI.pending || !AI.providers[AI.provider]?.configured) return;
+  const prompt = $("#aiPrompt").value.trim();
+  if (!prompt || prompt.length > 6000) { AI.errors = "Enter a message of up to 6,000 characters."; aiRender(); return; }
+  const provider = AI.provider, token = AUTH.token, generation = AI.generation;
+  const current = () => generation === AI.generation && token === AUTH.token && aiAuthorized();
+  const history = AI.history[provider];
+  const messages = aiHistoryForSend(history, prompt);
+  AI.pending = true; AI.errors = ""; AI.status = "";
+  history.push({role: "user", content: prompt}); $("#aiPrompt").value = ""; aiRender();
+  try {
+    const j = await (await fetch(SETTINGS.apiUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({action: "aiChat", idToken: token, provider, messages}) })).json();
+    if (!current()) return;
+    if (!j.ok) {
+      history.pop(); $("#aiPrompt").value = prompt;
+      AI.errors = j.error || "AI request failed. Try again.";
+      return;
+    }
+    if (j.provider !== provider || typeof j.text !== "string" || !j.text.trim()) throw new Error("Invalid AI reply");
+    history.push({role: "assistant", content: j.text});
+    if (j.truncated) AI.status = "The response reached its output limit. Ask a follow-up if needed.";
+    // Model history stays in memory, not local storage or the dashboard database.
+    if (history.length > 100) history.splice(0, history.length - 100);
+  } catch (_) {
+    if (current()) {
+      history.pop(); $("#aiPrompt").value = prompt;
+      AI.errors = "AI request failed. Check the connection and try again.";
+    }
+  } finally { if (current()) { AI.pending = false; aiRender(); } }
+}
+function initAssistant(){
+  $("#aiProvider").addEventListener("change", e => aiSelectProvider(e.target.value));
+  $("#aiRefresh").addEventListener("click", aiLoadConfig);
+  $("#aiNew").addEventListener("click", () => {
+    if (!AI.pending) { AI.history[AI.provider] = []; AI.errors = ""; AI.status = ""; $("#aiPrompt").value = ""; aiRender(); }
+  });
+  $("#aiForm").addEventListener("submit", aiSend);
+  $("#aiCopy").addEventListener("click", async () => {
+    const last = AI.history[AI.provider].filter(m => m.role === "assistant").at(-1);
+    if (!last || !aiAuthorized()) return;
+    try { await navigator.clipboard.writeText(last.content); AI.status = "Reply copied."; } catch (_) { AI.status = "Select and copy the reply manually."; }
+    aiRender();
+  });
+  document.querySelectorAll("[data-ai-prompt]").forEach(button => button.addEventListener("click", () => {
+    const q = $("#aiPrompt"); if (!q.disabled) { q.value = T(button.dataset.aiPrompt); q.focus(); }
+  }));
+  aiRender();
 }
 
 /* ---------- Design drive: storage cards + table of contents ----------
@@ -6686,6 +6906,7 @@ function init(){
   $("#refreshBtn").addEventListener("click", () => { loadSheetTasks(true); loadShopee(true); loadCalendar(true); if (scActive()) loadScore(true); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastLoadAt > pollMs()) loadSheetTasks(false).then(schedulePoll); });
   initRequestForm();
+  initAssistant();
   $("#langBtn").addEventListener("click", () => setLang(LANG === "en" ? "th" : "en"));
   window.addEventListener("hashchange", route);
 

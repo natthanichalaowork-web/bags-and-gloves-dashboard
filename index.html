@@ -5758,7 +5758,7 @@ let lastDesignAt = 0, designFailed = false, designError = "";
 let lastSig = null, knownKeys = new Set(), pollTimer = 0, pollFails = 0, lastLoadAt = 0;
 const taskKey = t => [t.project, t.title, t.assignee].join("|");
 /* ---------- Access: Google sign-in, marketing list only ---------- */
-const AUTH = { token: "", email: "", allowed: false, note: "" };
+const AUTH = { token: "", verifiedToken: "", email: "", allowed: false, note: "" };
 const gateOn = () => !!SETTINGS.googleClientId;
 const canSee = () => !gateOn() || AUTH.allowed;
 const apiUrlFor = (action, extra) => SETTINGS.apiUrl + "?action=" + action + (extra || "") + (AUTH.token ? "&idToken=" + encodeURIComponent(AUTH.token) : "") + "&cb=" + Date.now();
@@ -5785,7 +5785,7 @@ function renderAuth(){
   if (window.google && google.accounts && google.accounts.id) google.accounts.id.renderButton($("#gsiBtn"), { theme: "outline", size: "medium", text: "signin_with" });
 }
 function authLost(code){
-  AUTH.token = ""; AUTH.allowed = false; AUTH.email = "";
+  AUTH.token = ""; AUTH.verifiedToken = ""; AUTH.allowed = false; AUTH.email = "";
   AUTH.note = code === "FORBIDDEN" ? "This Google account is not on the marketing list" : "Your sign-in expired. Please sign in again";
   try { sessionStorage.removeItem("bg-idt"); } catch (_) {}
   applyAccess();
@@ -5793,22 +5793,27 @@ function authLost(code){
 }
 function signOut(){
   if (window.google && google.accounts && google.accounts.id) { try { google.accounts.id.disableAutoSelect(); } catch (_) {} }
-  AUTH.token = ""; AUTH.allowed = false; AUTH.email = ""; AUTH.note = "";
+  AUTH.token = ""; AUTH.verifiedToken = ""; AUTH.allowed = false; AUTH.email = ""; AUTH.note = "";
   try { sessionStorage.removeItem("bg-idt"); } catch (_) {}
   applyAccess();
 }
 async function verifyAccess(){
+  const token = AUTH.token;
+  if (!token) return;
   try {
     const j = await (await fetch(apiUrlFor("whoami"))).json();
-    if (j.ok && j.allowed){ AUTH.allowed = true; AUTH.email = j.email || ""; AUTH.note = ""; }
-    else { AUTH.allowed = false; AUTH.email = ""; AUTH.token = ""; try { sessionStorage.removeItem("bg-idt"); } catch (_) {}
+    if (token !== AUTH.token) return;
+    if (j.ok && j.allowed){ AUTH.verifiedToken = token; AUTH.allowed = true; AUTH.email = j.email || ""; AUTH.note = ""; }
+    else { AUTH.allowed = false; AUTH.verifiedToken = ""; AUTH.email = ""; AUTH.token = ""; try { sessionStorage.removeItem("bg-idt"); } catch (_) {}
       AUTH.note = j.configured === false ? "Access list not set up yet (admin: run setAccess in the script)" : "This Google account is not on the marketing list"; }
-  } catch (_) { AUTH.allowed = false; AUTH.note = "Could not check your access. Try again"; }
+  } catch (_) { if (token !== AUTH.token) return; AUTH.allowed = false; AUTH.verifiedToken = ""; AUTH.note = "Could not check your access. Try again"; }
   applyAccess();
-  if (AUTH.allowed){ loadSheetTasks(false).then(schedulePoll); loadShopee(); loadCalendar(); loadDriveSummary(); if (scActive()) loadScore(true); }
+  if (AUTH.allowed){ loadSheetTasks(false).then(schedulePoll); loadShopee(); loadCalendar(); loadDriveSummary(); if (!$("#tab-drive").classList.contains("hidden")) loadDriveIndex(); if (scActive()) loadScore(true); }
 }
 function onCredential(resp){
-  AUTH.token = resp && resp.credential || "";
+  const token = resp && resp.credential || "";
+  if (token !== AUTH.token) { try { dvClear(); } catch (_) {} }
+  AUTH.token = token;
   try { sessionStorage.setItem("bg-idt", AUTH.token); } catch (_) {}
   verifyAccess();
 }
@@ -6267,7 +6272,8 @@ function showTab(name){
 /* ---------- Design drive: storage cards + table of contents ----------
    An office PC scans the Design share weekly and posts to the Apps Script (drive-sync/).
    The summary and the gzip-compressed file list come back only for signed-in marketing accounts. */
-const DV = { summary: null, idx: null, loading: null, filter: "all", lowPath: null };
+const DV = { summary: null, idx: null, loading: null, filter: "all", lowPath: null, generation: 0 };
+const dvAuthorized = () => AUTH.allowed && !!AUTH.token && AUTH.token === AUTH.verifiedToken;
 const DV_KN = { img: "images", vid: "videos", design: "design/PDF", doc: "docs", font: "fonts", audio: "audio", other: "other" };
 const DV_EXT = { img: "jpg jpeg png heic webp gif tif tiff bmp svg raw cr2 arw nef dng", vid: "mov mp4 avi mkv mts m4v wmv mxf", design: "ai psd indd idml eps prproj aep cdr fig xd sketch pdf", doc: "xlsx xls docx doc pptx ppt csv txt msg", font: "ttf otf woff woff2 ttc", audio: "wav mp3 m4a aac aif aiff" };
 const DV_E2K = {}; Object.entries(DV_EXT).forEach(([k, v]) => v.split(" ").forEach(e => DV_E2K[e] = k));
@@ -6278,14 +6284,20 @@ const dvGB = b => Math.round(b / 1073741824).toLocaleString("en-US") + " GB";
 const dvDate = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString(LANG === "th" ? "th-TH-u-ca-gregory" : "en-GB", { day: "numeric", month: "short", year: "numeric" }); };
 const dvAgeDays = iso => Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
 function dvClear(){   // on sign-out: forget the file list so the next person on this browser has to sign in for it
-  DV.summary = null; DV.idx = null; DV.lowPath = null;
+  DV.generation++;
+  DV.summary = null; DV.idx = null; DV.lowPath = null; DV.loading = null; DV.filter = "all";
   const b = $("#dvBody"); if (b) b.innerHTML = `<div class="card empty" id="dvMsg">${esc(T("Loading the table of contents…"))}</div>`;
   const w = $("#dvWhen"); if (w) w.textContent = "";
+  const q = $("#dvQ"); if (q) q.value = "";
+  const chips = $("#dvChips"); if (chips) chips.innerHTML = "";
 }
 
 async function loadDriveSummary(){
+  if (!dvAuthorized()) return;
+  const generation = DV.generation, token = AUTH.token;
   try {
     const j = await (await fetch(apiUrlFor("drive"))).json();
+    if (generation !== DV.generation || token !== AUTH.token || !dvAuthorized()) return;
     if (j.ok && j.summary){ DV.summary = j.summary; renderDriveCards(); }
   } catch (_) {}
 }
@@ -6306,13 +6318,16 @@ function renderDriveCards(){
 }
 
 async function loadDriveIndex(){
-  if (DV.idx) return;
+  if (!dvAuthorized() || DV.idx) return;
   if (DV.loading) return DV.loading;
-  const msg = t => { const m = $("#dvMsg"); if (m) m.textContent = T(t); };
+  const generation = DV.generation, token = AUTH.token;
+  const current = () => generation === DV.generation && token === AUTH.token && dvAuthorized();
+  const msg = t => { if (!current()) return; const m = $("#dvMsg"); if (m) m.textContent = T(t); };
   if (typeof DecompressionStream === "undefined"){ msg("This browser is too old to show the table of contents. Please update Chrome, Edge or Safari."); return; }
   DV.loading = (async () => {
     try {
       const j = await (await fetch(apiUrlFor("driveindex"))).json();
+      if (!current()) return;
       if (!j.ok){
         if (j.code === "AUTH" || j.code === "FORBIDDEN"){ authLost(j.code); return; }
         msg(j.code === "NOSCAN" ? "No scan has been uploaded yet. The weekly scan on the office PC fills this in."
@@ -6322,12 +6337,13 @@ async function loadDriveIndex(){
       }
       const bin = Uint8Array.from(atob(j.data), c => c.charCodeAt(0));
       const text = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+      if (!current()) return;
       DV.idx = JSON.parse(text);
       const F = DV.idx.f, rel = dvRel;
       DV.lowPath = F.map((f, i) => i ? rel(i).join(" › ").toLowerCase() : "");
       renderDriveIndex();
     } catch (e) { msg("Could not load the table of contents. Try again later."); }
-    finally { DV.loading = null; }
+    finally { if (generation === DV.generation && token === AUTH.token) DV.loading = null; }
   })();
   return DV.loading;
 }

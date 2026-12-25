@@ -86,7 +86,8 @@ const CAL_RULES = [
   ['house',    /^\[(HOUSE|LAUNCH)\]/i],
   ['line',     /^\[LINE|^LINE\b|\bLine Broadcast\b/i],
   ['ceo',      /^\[(PROOF|TEASER|CEO|WOON|RECAP)(\]|\s)|^Certificate/i],
-  ['ecom',     /^\[(Tentative\s+)?(9\.9|10\.10|11\.11|12\.12|SEP|OCT|NOV|DEC|ECOM|Payday)[^\]]*\]|Makro|Shopee|Lazada/i],
+  // Month tags such as [JAN] or [SEPTEMBER …], the double-digit shopping days (1.1 … 12.12) and [ECOM]/[Payday]. A month name must end at a word boundary, so [MARKETING] or [JANITOR] never match.
+  ['ecom',     /^\[(Tentative\s+)?((1\.1|2\.2|3\.3|4\.4|5\.5|6\.6|7\.7|8\.8|9\.9|10\.10|11\.11|12\.12)|((JAN(UARY)?|FEB(RUARY)?|MAR(CH)?|APR(IL)?|MAY|JUNE?|JULY?|AUG(UST)?|SEP(T(EMBER)?)?|OCT(OBER)?|NOV(EMBER)?|DEC(EMBER)?)\b)|ECOM|Payday)[^\]]*\]|Makro|Shopee|Lazada/i],
   ['content',  /^POST\b|^\[(CORP|B2C|HYBRID LITE|CREATOR)\]|^Bags\b/i],
   ['team',     /^Marketing|^Internal|^\[EVENT\]|^ย้อนหลัง|^CEO|^30th|ทำบุญ|^Team\b|meeting|FoodX|FoodEx|อบรม|ครบรอบ|งานกีฬาสี|^Schedule\b/i]
 ];
@@ -1431,12 +1432,42 @@ const PERF_CFG = {
   SALES_SOURCED_RE: /sales|ฝ่ายขาย|approach|cold|outbound|visit|เข้าพบ|โทรหา|referral|แนะนำ/i,   // only decides the reason when NO marketing source is recognised (Website, LINE, Facebook... win even if Sales recorded the lead)
   B2C_RE: /b2c|consumer|retail customer|ผู้บริโภค|บุคคลทั่วไป|ลูกค้าทั่วไป|ใช้ในครัวเรือน|household/i,
 
-  // ---- Inputs the sheets do not contain. Fill them in here (Code.gs) and redeploy. 0 / empty = "no data yet". ----
-  MARKETING_SPEND: {},                         // monthly marketing spend that counts for CPL, e.g. { '2027-01': 21000, '2027-02': 25500 }  (ads + exhibition + content + tools; NOT salaries)
+  // ---- Inputs the sheets do not contain. Keep these EMPTY in this public file; enter the real numbers with setPerfInputs() in the editor. ----
+  MARKETING_SPEND: {},                         // leave empty here (public file): enter the real numbers with setPerfInputs(). Monthly marketing spend that counts for CPL, e.g. { '2027-01': 21000, '2027-02': 25500 }  (ads + exhibition + content + tools; NOT salaries)
   DOMESTIC_SALES: { prev: 0, curr: 0 },        // Odoo own-brand domestic sales: prev = year 2569 (2026), curr = year 2570 (2027), THB, excluding OEM
   SKU: { total: 0, complete: 0 },              // SKUs in the SKU Master List / SKUs that have all 4 assets approved by Sales
   SKU_COMPLETE_ON: ''                          // yyyy-mm-dd the day every SKU had all 4 assets (leave empty until it happens)
 };
+
+/** The numbers the sheets do not hold (marketing spend, own-brand sales, SKU totals). They live in the Script property PERF_INPUTS
+    (set with setPerfInputs() from the editor), never in this public file; PERF_CFG above only holds empty defaults. */
+function perfInputs_() {
+  let o = {};
+  try { o = JSON.parse(PropertiesService.getScriptProperties().getProperty('PERF_INPUTS') || '{}') || {}; } catch (_) { o = {}; }
+  const num = function (v) { const n = Number(v); return isFinite(n) && n > 0 ? n : 0; };
+  const spend = {};
+  Object.keys(o.MARKETING_SPEND || {}).forEach(function (k) { if (/^\d{4}-\d{2}$/.test(k) && num(o.MARKETING_SPEND[k])) spend[k] = num(o.MARKETING_SPEND[k]); });
+  Object.keys(PERF_CFG.MARKETING_SPEND || {}).forEach(function (k) { if (!(k in spend)) spend[k] = PERF_CFG.MARKETING_SPEND[k]; });
+  const ds = o.DOMESTIC_SALES || {}, sku = o.SKU || {};
+  return {
+    MARKETING_SPEND: spend,
+    DOMESTIC_SALES: { prev: num(ds.prev) || PERF_CFG.DOMESTIC_SALES.prev, curr: num(ds.curr) || PERF_CFG.DOMESTIC_SALES.curr },
+    SKU: { total: num(sku.total) || PERF_CFG.SKU.total, complete: Math.min(num(sku.complete) || PERF_CFG.SKU.complete, num(sku.total) || PERF_CFG.SKU.total) },
+    SKU_COMPLETE_ON: /^\d{4}-\d{2}-\d{2}$/.test(String(o.SKU_COMPLETE_ON || '')) ? o.SKU_COMPLETE_ON : PERF_CFG.SKU_COMPLETE_ON
+  };
+}
+/** Run once from the Apps Script editor. Paste your numbers below IN THE EDITOR ONLY, and do not commit them. Leave a value empty to keep it "no data". */
+function setPerfInputs() {
+  const INPUTS = {
+    MARKETING_SPEND: {},                      // e.g. { '2027-01': 21000, '2027-02': 25500 }  baht per month: ads + exhibition + content + tools, NOT salaries
+    DOMESTIC_SALES: { prev: 0, curr: 0 },     // own-brand domestic sales from Odoo, baht, excluding OEM: prev = 2026, curr = 2027
+    SKU: { total: 0, complete: 0 },           // SKUs in the SKU Master List / SKUs with all 4 assets approved by Sales
+    SKU_COMPLETE_ON: ''                       // yyyy-mm-dd, the day every SKU had all 4 assets (leave empty until it happens)
+  };
+  PropertiesService.getScriptProperties().setProperty('PERF_INPUTS', JSON.stringify(INPUTS));
+  CacheService.getScriptCache().removeAll(['leads:2026', 'leads:2027', 'leads:2028']);
+  Logger.log('Scorecard inputs saved: ' + JSON.stringify(perfInputs_()));
+}
 
 function perfNum_(v) {
   const n = parseFloat(String(v == null ? '' : v).replace(/[,฿\s]/g, ''));
@@ -1497,7 +1528,7 @@ function scoreAssets_(pct, doneOn, year) {
 
 /* ---------- Marketing + Sales lead tracking (from the Lead file) ---------- */
 function leadsReport_(year) {
-  const T = perfTable_(PERF_CFG.LEADS_SHEET_ID, PERF_CFG.LEADS_TAB), h = T.head;
+  const T = perfTable_(PERF_CFG.LEADS_SHEET_ID, PERF_CFG.LEADS_TAB), h = T.head, INPUTS = perfInputs_();
   const C = {
     no: perfCol_(h, ['no.', 'no']), company: perfCol_(h, ['company name']), ctype: perfCol_(h, ['customer type']), industry: perfCol_(h, ['industry']),
     cat: perfCol_(h, ['cetagory', 'category']), interest: perfCol_(h, ['customer interests']), icp: perfCol_(h, ['check icp']),
@@ -1510,7 +1541,7 @@ function leadsReport_(year) {
   const today = perfToday_(), thisYm = today.slice(0, 7);
   const seen = {}, months = {}, reasons = {}, sources = {}, stages = { New: 0, Contacted: 0, Qualified: 0, Quotation: 0, Won: 0, Lost: 0 };
   const statusCount = {}, owners = {}, missing = { company: 0, businessType: 0, source: 0, status: 0, date: 0 };
-  let total = 0, complete = 0, openValue = 0, wonValue = 0, wonCount = 0, lostCount = 0, noStatus = 0, needsFollow = 0, review = 0;
+  let total = 0, yearTotal = 0, complete = 0, openValue = 0, wonValue = 0, wonCount = 0, lostCount = 0, noStatus = 0, needsFollow = 0, review = 0;
   const bucket = function (ym) {
     return months[ym] || (months[ym] = { ym: ym, total: 0, qualified: 0, bySource: {}, qualifiedBySource: {} });
   };
@@ -1521,6 +1552,9 @@ function leadsReport_(year) {
     total++;
     const d1 = perfDate_(perfPick_(r, C.d1)) || perfDate_(perfPick_(r, C.sent));
     const ym = d1 ? d1.slice(0, 7) : '';
+    // A lead belongs to the year of its first contact. A lead with no date has no year, so it shows up in the current year, where it needs fixing.
+    const inYear = ym ? ym.slice(0, 4) === String(year) : String(year) === today.slice(0, 4);
+    if (inYear) yearTotal++;
     const ctype = perfPick_(r, C.ctype), industry = perfPick_(r, C.industry);
     const ref = perfBlank_(perfPick_(r, C.ref)) ? '' : perfPick_(r, C.ref), status = perfPick_(r, C.status);   // "Select..." is an unfilled dropdown
     const src = perfSourceOf_(ref);
@@ -1550,7 +1584,7 @@ function leadsReport_(year) {
       const key = company.toLowerCase().replace(/\s+/g, ' ') + '|' + perfPick_(r, C.cat).toLowerCase();
       if (seen[key]) { qualified = false; why = 'Duplicate (same company and need)'; } else seen[key] = true;
     }
-    if (!qualified) perfCount_(reasons, why);
+    if (!qualified && inYear) perfCount_(reasons, why);
     if (/^(คุณ|นาย|นาง|นางสาว|mr\.?|mrs\.?|ms\.?|k\.)/i.test(company) && !/บริษัท|หจก|บจก|ร้าน|โรงแรม|โรงพยาบาล|โรงงาน|co\.|ltd|inc/i.test(company)) review++;
 
     if (ym) {
@@ -1569,6 +1603,7 @@ function leadsReport_(year) {
     else if (qualified) stage = 'Qualified';
     else if (d1 || details.trim()) stage = 'Contacted';
     else stage = 'New';
+    if (!inYear) return;                                                    // the pipeline numbers below are for the chosen year only
     stages[stage]++;
     perfCount_(statusCount, status || '(blank)');
     const owner = perfPick_(r, C.owner) || '(no owner)';
@@ -1589,7 +1624,7 @@ function leadsReport_(year) {
   const series = [];
   for (let m = 1; m <= 12; m++) {
     const ym = year + '-' + ('0' + m).slice(-2), b = months[ym] || { ym: ym, total: 0, qualified: 0, bySource: {}, qualifiedBySource: {} };
-    const spend = PERF_CFG.MARKETING_SPEND[ym] || 0;
+    const spend = INPUTS.MARKETING_SPEND[ym] || 0;
     series.push({ ym: ym, total: b.total, qualified: b.qualified, bySource: b.bySource, spend: spend,
       cpl: spend > 0 && b.qualified > 0 ? Math.round(spend / b.qualified) : null });
   }
@@ -1597,21 +1632,27 @@ function leadsReport_(year) {
   const upTo = year < curYear ? year + '-12' : year === curYear ? thisYm : '';
   const elapsed = upTo ? series.filter(function (s) { return s.ym <= upTo; }) : [];          // months that have started
   const notStarted = !elapsed.length;                                                         // e.g. 2027 while it is still December 2026
-  const curRow = elapsed[elapsed.length - 1] || series[0];
+  const curRow = elapsed[elapsed.length - 1] || series[0];                                   // the month in progress (or December of a past year)
+  const doneMonths = year < curYear ? series : year === curYear ? series.filter(function (s) { return s.ym < thisYm; }) : [];   // months that have finished
+  const scoreRow = doneMonths[doneMonths.length - 1] || null;                                    // the last finished month: this is what gets a score
   const ytdQualified = elapsed.reduce(function (a, s) { return a + s.qualified; }, 0);
-  const ytdSpend = elapsed.reduce(function (a, s) { return a + s.spend; }, 0);
+  const doneQualified = doneMonths.reduce(function (a, s) { return a + s.qualified; }, 0);
+  const ytdSpend = doneMonths.reduce(function (a, s) { return a + s.spend; }, 0);
 
   // department KPIs
   const kpi = {};
   kpi.notStarted = notStarted;
-  kpi.leads = { value: curRow.qualified, month: curRow.ym, score: notStarted ? null : scoreLeads_(curRow.qualified), target: '70–84 / month', avgMonthly: elapsed.length ? Math.round(ytdQualified / elapsed.length * 10) / 10 : 0, ytd: ytdQualified };
-  const cplMonth = curRow.cpl, cplYtd = ytdSpend > 0 && ytdQualified > 0 ? Math.round(ytdSpend / ytdQualified) : null;
-  kpi.cpl = { value: cplMonth, ytd: cplYtd, score: cplMonth == null || notStarted ? null : scoreCpl_(cplMonth), target: '251–300 THB', spend: curRow.spend, ytdSpend: ytdSpend,
-    note: cplMonth == null ? (curRow.spend > 0 ? 'N/A: no qualified lead this month' : 'N/A: marketing spend not entered (PERF_CFG.MARKETING_SPEND)') : '' };
-  const ds = PERF_CFG.DOMESTIC_SALES, growth = ds.prev > 0 ? Math.round((ds.curr - ds.prev) / ds.prev * 1000) / 10 : null;
-  kpi.growth = { value: growth, score: growth == null ? null : scoreGrowth_(growth), target: '40–69.9%', note: growth == null ? 'N/A: Odoo own-brand domestic sales not entered (PERF_CFG.DOMESTIC_SALES)' : '' };
-  const sku = PERF_CFG.SKU, skuPct = sku.total > 0 ? Math.round(sku.complete / sku.total * 1000) / 10 : null;
-  kpi.assets = { value: skuPct, score: skuPct == null ? null : scoreAssets_(skuPct, PERF_CFG.SKU_COMPLETE_ON, year), target: '100% by Dec', note: skuPct == null ? 'N/A: SKU Master List not entered (PERF_CFG.SKU)' : '' };
+  // value = this month so far (it keeps growing); the score uses the last COMPLETE month, otherwise every month would start at 1 out of 5.
+  kpi.leads = { value: curRow.qualified, month: curRow.ym, score: scoreRow ? scoreLeads_(scoreRow.qualified) : null, scoredMonth: scoreRow ? scoreRow.ym : '', scoredValue: scoreRow ? scoreRow.qualified : null,
+    target: '70–84 / month', avgMonthly: doneMonths.length ? Math.round(doneQualified / doneMonths.length * 10) / 10 : 0, ytd: ytdQualified,
+    note: scoreRow ? '' : (notStarted ? '' : 'Scored once the first month is complete') };
+  const cplMonth = scoreRow ? scoreRow.cpl : null, cplYtd = ytdSpend > 0 && doneQualified > 0 ? Math.round(ytdSpend / doneQualified) : null;
+  kpi.cpl = { value: cplMonth, ytd: cplYtd, month: scoreRow ? scoreRow.ym : curRow.ym, score: cplMonth == null || notStarted ? null : scoreCpl_(cplMonth), target: '251–300 THB', spend: scoreRow ? scoreRow.spend : curRow.spend, ytdSpend: ytdSpend,
+    note: cplMonth == null ? (!scoreRow ? 'Scored once the first month is complete' : scoreRow.spend > 0 ? 'N/A: no qualified lead that month' : 'N/A: marketing spend not entered (run setPerfInputs)') : '' };
+  const ds = INPUTS.DOMESTIC_SALES, growth = ds.prev > 0 ? Math.round((ds.curr - ds.prev) / ds.prev * 1000) / 10 : null;
+  kpi.growth = { value: growth, score: growth == null ? null : scoreGrowth_(growth), target: '40–69.9%', note: growth == null ? 'N/A: Odoo own-brand domestic sales not entered (run setPerfInputs)' : '' };
+  const sku = INPUTS.SKU, skuPct = sku.total > 0 ? Math.round(sku.complete / sku.total * 1000) / 10 : null;
+  kpi.assets = { value: skuPct, score: skuPct == null ? null : scoreAssets_(skuPct, INPUTS.SKU_COMPLETE_ON, year), target: '100% by Dec', note: skuPct == null ? 'N/A: SKU Master List not entered (run setPerfInputs)' : '' };
   let wSum = 0, wScore = 0;
   ['leads', 'cpl', 'growth', 'assets'].forEach(function (k) { if (kpi[k].score != null) { wSum += PERF_CFG.WEIGHTS[k]; wScore += PERF_CFG.WEIGHTS[k] * kpi[k].score; } });
   kpi.weighted = { score: wSum ? Math.round(wScore / wSum * 100) / 100 : null, coverage: wSum, weights: PERF_CFG.WEIGHTS };
@@ -1635,7 +1676,7 @@ function leadsReport_(year) {
     year: year, asOf: new Date().toISOString(), totalLeads: total,
     marketing: {
       series: series, sources: sources, reasons: reasons, dataAccuracy: { completePct: total ? Math.round(complete / total * 1000) / 10 : null, target: 95, missing: missing, needsReview: review },
-      notCounted: total - Object.keys(months).reduce(function (a, k) { return a + months[k].qualified; }, 0)
+      notCounted: yearTotal - series.reduce(function (a, s) { return a + s.qualified; }, 0)
     },
     sales: { stages: stages, statuses: statusCount, owners: Object.keys(owners).map(function (k) { return owners[k]; }).sort(function (a, b) { return b.open - a.open; }),
       openValue: openValue, wonValue: wonValue, won: wonCount, lost: lostCount, winRate: wonCount + lostCount ? Math.round(wonCount / (wonCount + lostCount) * 1000) / 10 : null,

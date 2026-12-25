@@ -171,15 +171,17 @@ The dashboard's **Scorecard** tab reads four feeds from the web app. They return
 **Setup**
 1. Paste the whole `Code.gs`, save, then **Deploy → Manage deployments → ✏️ Edit → New version → Deploy**.
 2. The account that deploys the script must be able to open the Lead file, the Email automation file, the E-commerce tracker and the Shopee database. Open `?action=health`: the four new checks must be ✔.
-3. Numbers no sheet provides are typed into `PERF_CFG` at the top of the module, then redeploy:
+3. Numbers no sheet provides (marketing spend, own-brand sales, SKU totals) are entered **privately**, not in this public file. In the Apps Script editor open `setPerfInputs`, type the numbers into `INPUTS` **in the editor only** (do not commit them), run it once, and the scorecard picks them up within 30 seconds (no redeploy). They are stored in the Script property `PERF_INPUTS`:
    - `MARKETING_SPEND` — `{ '2027-01': 21000, ... }` (baht per month; needed for CPL)
    - `DOMESTIC_SALES` — `{ prev: <2026 own-brand sales>, curr: <2027 so far> }` (from Odoo, excluding OEM)
    - `SKU` — `{ total: <SKUs>, complete: <SKUs with all 4 assets> }` (and `SKU_COMPLETE_ON` for the completion date)
-   Until these are entered the matching KPI shows **N/A with the reason**, not zero.
+   Until these are entered the matching KPI shows **N/A with the reason**, not zero. Without them 65% of the weighted score (cost per lead 25%, own-brand growth 20%, SKU assets 20%) stays N/A. Run `setPerfInputs` again to change a number; leave a value empty to go back to "no data".
+
+**Scoring and years.** The monthly score (qualified leads, cost per lead) is based on the last **complete** month, never the month in progress: in January nothing is scored yet, and in February the score is January's. The month in progress is shown as "so far". Pipeline stages, "why leads were not counted", owners and follow-ups cover only the year picked at the top of the Scorecard (a lead belongs to the year of its first contact; a lead with no date shows under the current year).
 
 **How leads are counted (KPI 2027):** B2B, clear purchase intent, value ≥ 5,000 THB, a marketing source (LINE OA, Website, Facebook, Google Ads, LinkedIn, Exhibition, activity), new customer, one lead per company and need. A lead whose "Ref. by" matches a marketing source counts as a marketing lead even when Sales typed it into the sheet; "Found by Sales" applies only when no marketing source is recognised. B2C, old customers and general inquiries are listed under "Why leads were not counted".
 
-**Real-time limits:** the dashboard polls every 60 s and the script caches each feed for 30 s. Facebook leads are only as fresh as the importer that fills the "Meta Sources" tab. Meta ad spend is not read automatically; enter it in `MARKETING_SPEND`.
+**Real-time limits:** the dashboard polls every 60 s and the script caches each feed for 30 s. Facebook leads are only as fresh as the importer that fills the "Meta Sources" tab. Meta ad spend is not read automatically; enter it with `setPerfInputs` (`MARKETING_SPEND`).
 
 **Lead sources (the "Ref. by" column).** Recognised: LINE OA (also `@handle`), Website, Facebook/Instagram, Google Ads, LinkedIn, Exhibition, Email ("Mail"), Marketing activity ("MKT") and "Marketing (logged by Sales)" for a sales person's name typed instead of a channel (Lit, K.xxx, Chompoo...). `Select...` counts as blank. To add a new channel or a new sales person's name, edit the `SOURCES` list in `PERF_CFG` and redeploy.
 

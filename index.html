@@ -847,7 +847,9 @@ const CATS = {
   deadline: { label: "Design deadline", c: "#db2777" },
   prep:     { label: "Prep",           c: "#94a3b8" }
 };
-const PJ_COLORS = { "Planning": "var(--todo)", "In progress": "var(--doing)", "On hold": "var(--review)", "Done": "var(--done)" };
+const PJ_COLORS = { "Planning": "var(--todo)", "In progress": "var(--doing)", "On hold": "var(--review)", "Done": "var(--done)", "Past end date": "var(--muted)" };
+// A project that is not Done but whose end date has passed is shown as "Past end date", so finished plans never count as active.
+const pjState = p => p.status && p.status !== "Done" && p.due && d(p.due) < today ? "Past end date" : p.status;
 /* =========================================================
    LANGUAGE — English / Thai. Keys are the English text, so anything without a
    translation simply stays in English. Task titles, calendar events and numbers
@@ -859,7 +861,11 @@ try {
   LANG = ["en", "th"].includes(saved) ? saved : (/^th/i.test(navigator.language || "") ? "th" : "en");
 } catch (_) {}
 const TH = {
-  "Target {t} · {n} so far in {y}": "เป้าหมาย {t} · ปี {y} สะสม {n} ราย",
+  "{p}% vs {pm} · {x}× {j}": "{p}% เทียบ {pm} · {x}× ของ {j}",
+  "Past end date": "เลยวันสิ้นสุดแล้ว", "{n} past their end date": "{n} โปรเจกต์เลยวันสิ้นสุดแล้ว",
+  "Target {t} · {n} so far in {m}": "เป้าหมาย {t} · {m} สะสม {n} ราย", "Target {t} · scored when the month is complete": "เป้าหมาย {t} · ให้คะแนนเมื่อเดือนสิ้นสุด",
+  "{m} so far · score from {s}: {v} · YTD {y} · avg {a}/mo": "{m} สะสม · คะแนนจาก {s}: {v} · สะสมปีนี้ {y} · เฉลี่ย {a}/เดือน",
+  "{m} so far · scored when the month is complete · YTD {y}": "{m} สะสม · ให้คะแนนเมื่อเดือนสิ้นสุด · สะสมปีนี้ {y}", "{m} · spend {s}": "{m} · ค่าใช้จ่าย {s}",
   "{m} confirmed sales (first {n} days)": "ยอดขายยืนยันแล้ว {m} (ช่วง {n} วันแรก)", "{m} confirmed orders (first {n} days)": "ออเดอร์ยืนยันแล้ว {m} (ช่วง {n} วันแรก)",
   "{p}% vs {pm}, same {n} days": "{p}% เทียบ {pm} ช่วง {n} วันเท่ากัน", "{p}% {m} vs {pm} (full months)": "{p}% {m} เทียบ {pm} (เดือนเต็ม)",
   "Confirmed · live · first {n} days": "ยืนยันแล้ว · สด · {n} วันแรก", "* Month in progress: first {n} days.": "* เดือนที่ยังไม่จบ: {n} วันแรก",
@@ -1270,8 +1276,9 @@ function renderOverview(){
     ["Overdue", n(late.length), "late", "Open tasks past their due date"],
     ["Due in 7 days", n(soon.length), "", "Including today"],
     ["Ad-hoc open", n(open.filter(isAdhoc).length), "", "Outside the core plan · see Ad-hoc impact"],
-    ["Active projects", PROJECTS.filter(p => p.status !== "Done").length, "", "Project plan snapshot"],
-    lastM && [lastM.partial ? T("{m} Shopee sales (first {n} days)", { m: T(lastM.m), n: lastM.thru }) : T("{m} Shopee sales", { m: T(lastM.m) }), baht(lastM.sales), "",
+    ["Active projects", PROJECTS.filter(p => pjState(p) !== "Done" && pjState(p) !== "Past end date").length, "",
+      PROJECTS.some(p => pjState(p) === "Past end date") ? T("{n} past their end date", { n: PROJECTS.filter(p => pjState(p) === "Past end date").length }) : "Project plan snapshot"],
+    lastM && [lastM.partial ? T("{m} Shopee sales (first {n} days)", { m: monthTag(lastM, PERF.shopeeMonthly), n: lastM.thru }) : T("{m} Shopee sales", { m: monthTag(lastM, PERF.shopeeMonthly) }), baht(lastM.sales), "",
       PERF.shopeeLive ? (lastM.partial ? T("Confirmed · live · first {n} days", { n: lastM.thru }) : "Confirmed · live") : "Confirmed · snapshot"],
     PERF.leads && (PERF.leads.month
       ? [T("Qualified leads · {m}", { m: T(MON[+PERF.leads.month.ym.slice(5, 7) - 1]) }), PERF.leads.month.qualified, "", T("{n} so far in {y} · {t} in the database", { n: PERF.leads.month.ytd, y: PERF.leads.month.ym.slice(0, 4), t: PERF.leads.total })]
@@ -1508,13 +1515,14 @@ function renderSources(){
 /* ---------- Projects ---------- */
 function renderProjects(){
   const st = $("#pjStatus").value, ch = $("#pjChannel").value;
-  const list = PROJECTS.filter(p => (!st || p.status === st) && (!ch || p.channel === ch));
+  const list = PROJECTS.filter(p => (!st || pjState(p) === st) && (!ch || p.channel === ch))
+    .sort((a, b) => (pjState(a) === "Past end date") - (pjState(b) === "Past end date"));          // projects still running first
   $("#projects").innerHTML = (HUB.state === "ready" ? "" : `<div class="warn" style="grid-column:1/-1;margin:0">${hubMsg()}</div>`) + (list.map(p => {
     const ts = tasksOf(p.id), pr = progress(p.id);
     const late = ts.filter(isLate).length;
     return `<div class="card pj">
       <span class="tag">${esc(T(p.channel))}</span>
-      ${p.status ? `<span class="pill" style="background:${PJ_COLORS[p.status] || "var(--todo)"}">${esc(T(p.status))}</span>` : ""}
+      ${pjState(p) ? `<span class="pill" style="background:${PJ_COLORS[pjState(p)] || "var(--todo)"}">${esc(T(pjState(p)))}</span>` : ""}
       <h3>${esc(p.name)}</h3>
       <div class="meta"><span>👤 ${esc(person(p.owner).name)}</span>${p.due ? `<span>📅 ${T("Due")} ${fmt(p.due)}</span>` : ""}${late ? `<span style="color:var(--late);font-weight:600">${T("{n} overdue", { n: late })}</span>` : ""}</div>
       <p>${esc(p.goal)}</p>
@@ -1599,22 +1607,22 @@ function openDay(ds){
 function barChart(rows, key, label, highlightLast){
   const max = Math.max(...rows.map(r => r[key]));
   return `<div class="chart">${rows.map((r, i) => `<div class="b"><span>${label(r[key])}</span><i class="${highlightLast && i !== rows.length - 1 ? "dim" : ""}" style="height:${r[key] / max * 100}%"></i></div>`).join("")}</div>
-    <div class="xl">${rows.map(r => `<span>${esc(T(r.m))}${r.partial ? "*" : ""}</span>`).join("")}</div>`;
+    <div class="xl">${rows.map(r => `<span>${esc(monthTag(r, rows))}${r.partial ? "*" : ""}</span>`).join("")}</div>`;
 }
 function renderPerf(){
   const P = PERF, sm = P.shopeeMonthly, last = sm.at(-1), prev = sm.at(-2), jan = sm[0], cmp = shopeeCompare();
   const L = P.leads, C = P.content, A = P.augCash;
-  const cmpHint = !cmp ? "" : cmp.kind === "full" ? T("{p}% vs {pm} · {x}× January", { pm: T(cmp.prev.m), p: shopeePct(cmp), x: (last.sales / jan.sales).toFixed(1) })
-    : cmp.kind === "sameDays" ? T("{p}% vs {pm}, same {n} days", { pm: T(cmp.prev.m), p: shopeePct(cmp), n: cmp.days })
-    : T("{p}% {m} vs {pm} (full months)", { m: T(cmp.cur.m), pm: T(cmp.prev.m), p: shopeePct(cmp) });
+  const cmpHint = !cmp ? "" : cmp.kind === "full" ? T("{p}% vs {pm} · {x}× {j}", { pm: monthTag(cmp.prev, sm), p: shopeePct(cmp), x: (last.sales / jan.sales).toFixed(1), j: monthTag(jan, sm) })
+    : cmp.kind === "sameDays" ? T("{p}% vs {pm}, same {n} days", { pm: monthTag(cmp.prev, sm), p: shopeePct(cmp), n: cmp.days })
+    : T("{p}% {m} vs {pm} (full months)", { m: monthTag(cmp.cur, sm), pm: monthTag(cmp.prev, sm), p: shopeePct(cmp) });
   const cplMax = 700;
   $("#perf").innerHTML = `${HUB.state === "ready" ? "" : `<div class="warn">${hubMsg()}</div>`}
     ${sm.length ? `<div class="warn">${P.shopeeLive && !HUB.asOf ? T("Live from the Shopee Performance Database · loaded {t} Bangkok.", { t: P.shopeeLive }) : P.shopeeLive ? T("Live from the Shopee Performance Database · loaded {t} Bangkok. Meta and content numbers are still a snapshot from {d}.", { t: P.shopeeLive, d: fmt(HUB.asOf) }) : T("Numbers are copied from the Drive sheets on {d}. Shopee September is not imported yet, so monthly sales stop at August. Update the PERF block in the file when new data lands.", { d: fmt(HUB.asOf) })}</div>` : `<div class="warn">${T("Shopee numbers are not loaded yet.")}</div>`}
 
     ${sm.length ? `<h2>${T("Shopee — sales")}</h2>
     <div class="grid stats">
-      <div class="card stat"><div class="n">${baht(last.sales)}</div><div class="l">${last.partial ? T("{m} confirmed sales (first {n} days)", { m: T(last.m), n: last.thru }) : T("{m} confirmed sales", { m: T(last.m) })}</div><div class="h">${cmpHint}</div></div>
-      <div class="card stat"><div class="n">${num(last.orders)}</div><div class="l">${last.partial ? T("{m} confirmed orders (first {n} days)", { m: T(last.m), n: last.thru }) : T("{m} confirmed orders", { m: T(last.m) })}</div><div class="h">${T("AOV {v}", { v: baht(last.sales / last.orders) })}</div></div>
+      <div class="card stat"><div class="n">${baht(last.sales)}</div><div class="l">${last.partial ? T("{m} confirmed sales (first {n} days)", { m: monthTag(last, sm), n: last.thru }) : T("{m} confirmed sales", { m: monthTag(last, sm) })}</div><div class="h">${cmpHint}</div></div>
+      <div class="card stat"><div class="n">${num(last.orders)}</div><div class="l">${last.partial ? T("{m} confirmed orders (first {n} days)", { m: monthTag(last, sm), n: last.thru }) : T("{m} confirmed orders", { m: monthTag(last, sm) })}</div><div class="h">${T("AOV {v}", { v: baht(last.sales / last.orders) })}</div></div>
       ${A ? `<div class="card stat"><div class="n">${baht(A.netCash)}</div><div class="l">${T("{m} net cash received", { m: T(A.m) })}</div><div class="h">${T("after {f} Shopee fees and {v} vouchers · COGS pending", { f: baht(A.fees), v: baht(A.voucher) })}</div></div>` : ""}
     </div>
     <div class="grid two" style="margin-top:14px">
@@ -1625,7 +1633,7 @@ function renderPerf(){
     ${P.shopeeAds.length ? `<h2>${T("Shopee Ads")}</h2>
     <div class="card tscroll"><table>
       <tr>${["Month", "Impressions", "Clicks", "CTR", "Orders", "Ad sales", "Spend", "ROAS"].map(x => `<th>${T(x)}</th>`).join("")}</tr>
-      ${P.shopeeAds.map(r => `<tr><td>${T(r.m.replace("*", ""))}${r.partial || r.m.endsWith("*") ? "*" : ""}</td><td>${num(r.impr)}</td><td>${num(r.clicks)}</td><td>${(r.clicks / r.impr * 100).toFixed(2)}%</td><td>${num(r.orders)}</td><td>${baht(r.sales)}</td><td>${baht(r.spend)}</td><td><b>${(r.sales / r.spend).toFixed(2)}×</b></td></tr>`).join("")}
+      ${P.shopeeAds.map(r => `<tr><td>${monthTag(r, P.shopeeAds)}${r.partial || r.m.endsWith("*") ? "*" : ""}</td><td>${num(r.impr)}</td><td>${num(r.clicks)}</td><td>${(r.clicks / r.impr * 100).toFixed(2)}%</td><td>${num(r.orders)}</td><td>${baht(r.sales)}</td><td>${baht(r.spend)}</td><td><b>${(r.sales / r.spend).toFixed(2)}×</b></td></tr>`).join("")}
     </table><div class="note">${P.shopeeLive ? (P.shopeeAds.some(r => r.partial) ? T("* Partial month (data so far). Source: 03_Ads_Performance.") : T("Source: 03_Ads_Performance.")) : T("* September is partial (imported so far). May has no ads file in the sheet. Source: 03_Ads_Performance.")}</div></div>` : ""}
 
     ${P.meta ? `<h2>${T("Meta lead ads")} <span class="sub">${P.meta.period}</span></h2>
@@ -1692,17 +1700,19 @@ function renderKpis(){
   if (P.meta) k.push(["Meta cost per lead", baht(P.meta.cpl), esc(T(P.meta.kpiTarget || "")), P.meta.cpl <= 300 ? "ok" : P.meta.cpl <= 350 ? "warn2" : "bad", P.meta.cpl <= 300 ? "On target" : "Watch"]);
   if (L){
     const abShare = L.gradeB / L.total * 100, slaBase = L.open != null ? L.open : L.total, slaPct = slaBase ? L.slaOverdue / slaBase * 100 : 0;
-    const M = L.month, s = M && M.score;
-    // Live: the share of all leads ever entered says little, so show this month's qualified leads against the department target instead.
-    k.push(M ? [T("Qualified leads · {m}", { m: T(MON[+M.ym.slice(5, 7) - 1]) }), String(M.qualified), T("Target {t} · {n} so far in {y}", { t: M.target || "—", n: M.ytd, y: M.ym.slice(0, 4) }), s == null || s === 2 ? "warn2" : s >= 3 ? "ok" : "bad", s == null || s === 2 ? "Watch" : s >= 3 ? "On target" : "Below target"]
+    const M = L.month, s = M && M.score, mName = ym => T(MON[+ym.slice(5, 7) - 1]);
+    // Live: the month in progress is not scored (it would start every month at 1 out of 5). The card shows the last complete month against the target.
+    k.push(M ? (M.scoredMonth
+        ? [T("Qualified leads · {m}", { m: mName(M.scoredMonth) }), String(M.scoredValue), T("Target {t} · {n} so far in {m}", { t: M.target || "—", n: M.qualified, m: mName(M.ym) }), s == null || s === 2 ? "warn2" : s >= 3 ? "ok" : "bad", s == null || s === 2 ? "Watch" : s >= 3 ? "On target" : "Below target"]
+        : [T("Qualified leads · {m}", { m: mName(M.ym) }), String(M.qualified), T("Target {t} · scored when the month is complete", { t: M.target || "—" }), "", "In progress"])
       : ["A/B-graded share of leads", abShare.toFixed(0) + "%", T(PERF.leadsLive ? "Target ≥ 50% · only {a} of {b} qualified" : "Target ≥ 50% · only {a} of {b} graded", { a: L.graded, b: L.total }), abShare >= 50 ? "ok" : "bad", abShare >= 50 ? "On target" : "Below target"],
       ["Leads past follow-up SLA", slaPct.toFixed(0) + "%", T(L.open != null ? "{a} of {b} open leads · target 0%" : "{a} of {b} leads · target 0%", { a: L.slaOverdue, b: slaBase }), slaPct <= 10 ? "ok" : "bad", slaPct <= 10 ? "On target" : "Action needed"]);
   }
   const cmp = shopeeCompare();
   if (cmp){
     const grew = cmp.cur.sales >= cmp.prev.sales;
-    k.push([cmp.kind === "full" ? T("Shopee sales vs {pm}", { pm: T(cmp.prev.m) }) : cmp.kind === "sameDays" ? T("Shopee sales vs {pm} (same {n} days)", { pm: T(cmp.prev.m), n: cmp.days }) : T("Shopee sales {m} vs {pm} (full months)", { m: T(cmp.cur.m), pm: T(cmp.prev.m) }),
-      shopeePct(cmp) + "%", T("{m} {v} confirmed", { m: T(cmp.cur.m), v: baht(cmp.cur.sales) }), grew ? "ok" : "warn2", grew ? "Growing" : "Review"]);
+    k.push([cmp.kind === "full" ? T("Shopee sales vs {pm}", { pm: monthTag(cmp.prev, sm) }) : cmp.kind === "sameDays" ? T("Shopee sales vs {pm} (same {n} days)", { pm: monthTag(cmp.prev, sm), n: cmp.days }) : T("Shopee sales {m} vs {pm} (full months)", { m: monthTag(cmp.cur, sm), pm: monthTag(cmp.prev, sm) }),
+      shopeePct(cmp) + "%", T("{m} {v} confirmed", { m: monthTag(cmp.cur, sm), v: baht(cmp.cur.sales) }), grew ? "ok" : "warn2", grew ? "Growing" : "Review"]);
   }
   if (adRef){
     const roas = adRef.sales / adRef.spend;
@@ -1728,7 +1738,7 @@ function renderGantt(){
   const span = Math.max(1, b - a), pos = x => Math.min(100, Math.max(0, (x - a) / span * 100));
   const tl = today >= a && today <= b ? `<i class="gt" style="left:${pos(today)}%"></i>` : "";
   $("#gantt").innerHTML = `<div class="gantt"><div></div><div class="gh"><span>${fmt(iso(a))}</span><span>${fmt(iso(b))}</span></div>` +
-    ps.map(p => `<a href="#p/${esc(p.id)}">${esc(p.name)}</a><div class="gm" title="${fmt(p.start)} – ${fmt(p.due)} · ${esc(p.status)}"><i class="gb" style="left:${pos(d(p.start))}%;width:${Math.max(1.5, pos(d(p.due)) - pos(d(p.start)))}%"></i>${tl}</div>`).join("") + `</div>`;
+    ps.map(p => `<a href="#p/${esc(p.id)}">${esc(p.name)}</a><div class="gm" title="${fmt(p.start)} – ${fmt(p.due)} · ${esc(T(pjState(p) || ""))}"><i class="gb" style="left:${pos(d(p.start))}%;width:${Math.max(1.5, pos(d(p.due)) - pos(d(p.start)))}%"></i>${tl}</div>`).join("") + `</div>`;
 }
 
 
@@ -1814,7 +1824,7 @@ function detailHtml(p){
   return `
     <button class="btn close" onclick="closePanel()">${T("✕ Close")}</button>
     <span class="tag">${esc(T(p.channel))}</span>
-    ${p.status ? `<span class="pill" style="background:${PJ_COLORS[p.status] || "var(--todo)"}">${esc(T(p.status))}</span>` : ""}
+    ${pjState(p) ? `<span class="pill" style="background:${PJ_COLORS[pjState(p)] || "var(--todo)"}">${esc(T(pjState(p)))}</span>` : ""}
     <h2>${esc(p.name)}</h2>
     <p>${esc(p.goal)}</p>
     <dl>
@@ -2245,6 +2255,19 @@ function renderSource(){
   el.className = `source-chip ${SHEET_STATE}`;
 }
 /* ---------- Live Shopee numbers (Shopee Performance Database, read by the Apps Script) ---------- */
+const monthShift = (ym, n) => { const [y, m] = ym.split("-").map(Number), x = new Date(Date.UTC(y, m - 1 + n, 1)); return x.toISOString().slice(0, 7); };
+/* The saved figures only name their months (Jan … Aug). Give each a year, counting back from the last one, so January 2026 and January 2027 never look alike. */
+function withYears(saved){
+  const out = (saved || []).map(x => ({ ...x }));
+  if (!out.length || out.every(x => x.ym)) return out;
+  const base = HUB.asOf ? d(HUB.asOf) : today, no = MON.indexOf(out.at(-1).m) + 1;
+  let ym = out.at(-1).ym || (no ? `${no > base.getMonth() + 1 ? base.getFullYear() - 1 : base.getFullYear()}-${String(no).padStart(2, "0")}` : "");
+  if (!ym) return out;
+  for (let i = out.length - 1; i >= 0; i--){ if (out[i].ym) ym = out[i].ym; else out[i].ym = ym; ym = monthShift(ym, -1); }
+  return out;
+}
+const spansYears = rows => new Set(rows.map(r => (r.ym || "").slice(0, 4)).filter(Boolean)).size > 1;
+const monthTag = (r, rows) => T(String(r.m).replace("*", "")) + (r.ym && spansYears(rows) ? " ’" + r.ym.slice(2, 4) : "");
 const csvNum = v => { const n = parseFloat(String(v ?? "").replace(/[\u0e3f,\s]/g, "").replace(/\u2212/g, "-")); return isNaN(n) ? 0 : n; };
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const csvObjects = rows => { const h = rows[0].map(x => x.trim()); return rows.slice(1).filter(r => r.some(c => c && c.trim())).map(r => Object.fromEntries(h.map((k, i) => [k, r[i] ?? ""]))); };
@@ -2274,16 +2297,15 @@ function applyShopee(daily, ads, cash){
   const thruDay = ym => { let t = 0; byDate.forEach((r, date) => { if (date.slice(0, 7) === ym) t = Math.max(t, +date.slice(8, 10)); }); return t; };
   const liveMonths = [...months.entries()].sort().map(([ym, v]) => ({ m: MON[+ym.slice(5, 7) - 1], ym, sales: v.sales, orders: v.orders, ...(ym === curYm ? { partial: true, thru: thruDay(ym) } : {}) }));
   if (!liveMonths.length) throw new Error("No daily rows");
-  const firstLive = liveMonths[0].m, saved = HUB.perf.shopeeMonthly || [];   // months before the live sheet starts come from the saved figures
-  const cutAt = saved.findIndex(x => x.m === firstLive), keep = saved.slice(0, cutAt >= 0 ? cutAt : saved.length);
-  PERF.shopeeMonthly = [...keep, ...liveMonths];
+  const firstLive = liveMonths[0].ym, saved = withYears(HUB.perf.shopeeMonthly);   // months before the live sheet starts come from the saved figures
+  PERF.shopeeMonthly = [...saved.filter(x => x.ym < firstLive), ...liveMonths];
 
   const adMonths = new Map();
   ads.forEach(r => { const p = (r.Period || "").trim(); if (!/^\d{4}-\d{2}$/.test(p)) return;
     const a = adMonths.get(p) || { impr: 0, clicks: 0, orders: 0, sales: 0, spend: 0 };
     a.impr += csvNum(r.Impressions); a.clicks += csvNum(r.Clicks); a.orders += csvNum(r.Orders); a.sales += csvNum(r["Ad Sales"]); a.spend += csvNum(r.Spend); adMonths.set(p, a); });
   const liveAds = [...adMonths.entries()].sort().filter(([, a]) => a.spend > 0)
-    .map(([p, a]) => ({ m: MON[+p.slice(5, 7) - 1], partial: p === curYm, ...a }));
+    .map(([p, a]) => ({ m: MON[+p.slice(5, 7) - 1], ym: p, partial: p === curYm, ...a }));
   if (liveAds.length) PERF.shopeeAds = liveAds;
 
   const c = cash.at(-1);
@@ -2314,7 +2336,8 @@ function applyLeadsLive(L){
   const qualified = n("Qualified") + n("Quotation") + n("Won");
   PERF.leads = { total: +L.totalLeads || 0, line: 0, web: 0, graded: qualified, gradeB: qualified, quotes: n("Quotation") + n("Won"), won: n("Won"),
     slaOverdue: +L.sales?.needsFollowUp || 0, open: n("New") + n("Contacted") + n("Qualified") + n("Quotation"),
-    month: /^\d{4}-\d{2}$/.test(ym) && !L.kpi?.notStarted ? { ym, qualified: +k.value || 0, ytd: +k.ytd || 0, score: k.score ?? null, target: String(k.target || "") } : null };
+    month: /^\d{4}-\d{2}$/.test(ym) && !L.kpi?.notStarted ? { ym, qualified: +k.value || 0, ytd: +k.ytd || 0, score: k.score ?? null, target: String(k.target || ""),
+      scoredMonth: String(k.scoredMonth || ""), scoredValue: k.scoredValue ?? null } : null };
   PERF.leadsLive = true;
 }
 async function loadLeadsLive(force = false){
@@ -2353,7 +2376,7 @@ function applyHub(x){
   Object.entries(x.th || {}).forEach(([k, v]) => { if (!Object.hasOwn(TH, k)){ TH[k] = v; HUB.th.push(k); } });
   PROJECTS.forEach(p => { const q = x.projects?.[p.id] || {}; PROJECT_PRIVATE.forEach(k => { if (q[k]) p[k] = q[k]; }); p.en.goal = q.goal; });
   const { shopeeMonthly = [], shopeeAds = [], augCash = null, meta = null, leads = null, content = null } = HUB.perf;
-  Object.assign(PERF, { shopeeMonthly, shopeeAds, augCash, meta, leads, content });
+  Object.assign(PERF, { shopeeMonthly: withYears(shopeeMonthly), shopeeAds, augCash, meta, leads, content });
   if (HUB.shopee) applyShopee(...HUB.shopee);          // live numbers that arrived first stay on top of the saved ones
   if (HUB.leadsLive) applyLeadsLive(HUB.leadsLive);
   localize(); fillFilters();
@@ -2458,8 +2481,10 @@ function renderScore(){
     if (k.notStarted) h += `<div class="note" style="margin-bottom:10px">${esc(T("The {y} KPI period has not started yet. Scores begin in January {y}; the figures below are blank until then.", { y: L.year }))}</div>`;
     const wtxt = w.score == null ? "N/A" : String(Math.round(w.score * 100) / 100);
     h += `<h2>${esc(T("Department KPIs"))} ${L.year}</h2><div class="grid stats">
-      ${scKpiCard("Qualified B2B Leads", 35, k.leads, k.notStarted ? "—" : num(k.leads.value), k.notStarted ? "" : esc(T("{m} · YTD {y} · avg {a}/mo", { m: k.leads.month, y: num(k.leads.ytd), a: num(k.leads.avgMonthly) })))}
-      ${scKpiCard("Cost per qualified lead", 25, k.cpl, k.cpl.value == null ? "N/A" : baht(k.cpl.value), k.cpl.spend ? esc(T("spend {s}", { s: baht(k.cpl.spend) })) : "")}
+      ${scKpiCard("Qualified B2B Leads", 35, k.leads, k.notStarted ? "—" : num(k.leads.value), k.notStarted ? "" : esc(k.leads.scoredMonth
+        ? T("{m} so far · score from {s}: {v} · YTD {y} · avg {a}/mo", { m: k.leads.month, s: k.leads.scoredMonth, v: num(k.leads.scoredValue), y: num(k.leads.ytd), a: num(k.leads.avgMonthly) })
+        : T("{m} so far · scored when the month is complete · YTD {y}", { m: k.leads.month, y: num(k.leads.ytd) })))}
+      ${scKpiCard("Cost per qualified lead", 25, k.cpl, k.cpl.value == null ? "N/A" : baht(k.cpl.value), k.cpl.spend ? esc(T("{m} · spend {s}", { m: k.cpl.month || "", s: baht(k.cpl.spend) })) : "")}
       ${scKpiCard("Domestic own-brand sales growth", 20, k.growth, k.growth.value == null ? "N/A" : (Math.round(k.growth.value * 10) / 10) + "%", "")}
       ${scKpiCard("Sales enablement assets", 20, k.assets, k.assets.value == null ? "N/A" : (Math.round(k.assets.value * 10) / 10) + "%", "")}
       <div class="card stat"><div class="l">${esc(T("Weighted score"))}</div><div class="n">${esc(wtxt)}<span style="font-size:14px;color:var(--muted)"> / 5</span></div><div class="h">${esc(T("{c}% of the weights have data", { c: w.coverage ?? 0 }))}</div></div></div>`;
@@ -2564,7 +2589,7 @@ function fillSelect(sel, items){
   sel.value = keep;
 }
 function fillFilters(){
-  fillSelect($("#pjStatus"), [...new Set(PROJECTS.map(p => p.status).filter(Boolean))].map(s => [s, T(s)]));
+  fillSelect($("#pjStatus"), [...new Set(PROJECTS.map(pjState).filter(Boolean))].map(s => [s, T(s)]));
   fillSelect($("#pjChannel"), [...new Set(PROJECTS.map(p => p.channel))].map(s => [s, T(s)]));
   fillSelect($("#fPerson"), TEAM.map(p => [p.id, p.name]));
   $("#fPerson").value = WHO;

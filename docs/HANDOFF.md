@@ -1,4 +1,33 @@
-# Dashboard handoff — 25 December 2026 (second branch: Medium fixes)
+# Dashboard handoff — 25 December 2026 (third branch: before January)
+
+Branch: `claude/before-january`, based on `claude/medium-fixes` (84fcbc8), which is based on `claude/sign-in-and-high-fixes`. Not merged, not deployed. **This branch changes `apps-script/Code.gs` (script version still `2026-12-25a`; deploy it as a new version) and `index.html`.**
+
+## What changed
+- **Calendar tags (Code.gs `CAL_RULES`).** `[JAN]`…`[DEC]` (and full month names), and the shopping days `1.1`…`12.12`, are e-commerce events; before, only `[SEP]`–`[DEC]` were, so January–August events were hidden. A month name must end at a word boundary, so `[MARKETING]`, `[MAYBE]` or `[DECK]` are not month tags (`[DECK]` was wrongly matched before).
+- **KPI year (Code.gs `leadsReport_`).** Pipeline stages, owners, win/loss, follow-ups, "why leads were not counted" and `notCounted` now cover only the chosen year (the year of a lead's first contact; a lead with no date counts in the current year). `totalLeads` and the data-accuracy block still describe the whole file.
+- **Scoring (Code.gs).** The monthly lead score and cost per lead use the last complete month, not the month in progress (which started every month at 1 out of 5). New fields: `kpi.leads.scoredMonth/scoredValue`, `kpi.cpl.month`; the average per month covers complete months. In the first month of a year nothing is scored.
+- **Scorecard inputs (Code.gs `perfInputs_`, `setPerfInputs`).** Marketing spend, own-brand sales and SKU totals are read from the private Script property `PERF_INPUTS`, not typed into the public file. Until entered those KPIs stay N/A (65% of the weight). **Owner action: run `setPerfInputs` with the real numbers.**
+- **Projects (index.html).** A project that is not Done and whose end date has passed shows as "Past end date" and is not counted as active (Overview shows "N past their end date"); ended projects sort last and have their own status filter. All 11 current projects ended by 30 October; **2027 projects still have to be added to the private dashboard content** (data, not code).
+- **Shopee months carry a year (index.html).** Saved months are numbered back from the last one (`withYears`); the live sheet is merged by year-month, not month name. When the data spans two years the chart, tables and labels read "Jan ’26", "Jan ’27".
+- **Lead KPI cards.** The card shows the last complete month against the target and "N so far in <month>"; when no month is complete yet it says it is scored when the month ends. The Scorecard tab says which month the score comes from.
+- Tests: `tests/_gs-harness.cjs` (runs `Code.gs` in a VM against a stand-in for the Google services) and `tests/before-january.test.cjs` (12 tests). `tests/medium-fixes.test.cjs` updated for the new lead card.
+
+## Tests run
+- `node --test tests/*.test.cjs`: 46 passed. The 12 new tests fail on the previous branch's `index.html` and `Code.gs` and pass here. Syntax check of the page script, `Code.gs` and the test files; `git diff --check`.
+- Headless Chromium with mocked feeds and a faked date of 15 January 2027: projects, Shopee chart with years, same-days comparison. Real Apps Script, Google sign-in and the live sheets were not exercised.
+
+## Release order
+1. Release `claude/sign-in-and-high-fixes`, then `claude/medium-fixes` (steps below), then this branch.
+2. After this one: paste `Code.gs`, deploy a new version, open `?action=health`, run `setPerfInputs`, check the Scorecard for 2026 and 2027.
+
+## Still open
+- Low items: date rollover after midnight, phone menu and header, duplicate overview KPI scorecard, zero shown in red, form error wording and Thai, "Task board" wording on the request form, design-drive buttons.
+- Status changes on a task whose name repeats are still refused by the script (it finds rows by name).
+- The Lead, Email-automation and E-commerce sheet IDs are still in `PERF_CFG` in this public file; keep those sheets Restricted.
+
+---
+
+## Previous branch: Medium fixes (`claude/medium-fixes`)
 
 Branch: `claude/medium-fixes`, based on `claude/sign-in-and-high-fixes` (d3538e3). Not merged, not deployed. It changes the page only; `apps-script/Code.gs` is untouched, so it needs no new Apps Script deployment.
 

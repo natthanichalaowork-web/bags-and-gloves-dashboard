@@ -88,7 +88,7 @@ test('lead numbers come from the live lead feed, not the September snapshot', as
   p.run('renderOverview()');
   assert.match(p.$('#stats').innerHTML, /Qualified leads · Dec/); assert.match(p.$('#stats').innerHTML, />7</); assert.doesNotMatch(p.$('#stats').innerHTML, /Sep leads|149/);
   p.run('renderKpis()'); assert.match(p.$('#kpis').innerHTML, /6 of 26 open leads/);
-  assert.match(p.$('#kpis').innerHTML, /Qualified leads · Dec/); assert.match(p.$('#kpis').innerHTML, /70–84 \/ month · 80 so far in 2026/); assert.match(p.$('#kpis').innerHTML, /Below target/);
+  assert.match(p.$('#kpis').innerHTML, /Qualified leads · Dec/); assert.match(p.$('#kpis').innerHTML, /Target 70–84 \/ month · scored when the month is complete/); assert.match(p.$('#kpis').innerHTML, /In progress/);
   assert.doesNotMatch(p.$('#kpis').innerHTML, /A\/B-graded share/, 'the share of all leads ever entered is not shown as a KPI when the live feed is on');
   p.run('applyHub(' + JSON.stringify({asOf: '2026-09-30', perf: {leads: {total: 149, line: 1, web: 1, graded: 1, gradeB: 1, quotes: 0, won: 0, slaOverdue: 1}}}) + ')');
   assert.equal(p.run('PERF.leads.total'), 918, 'saved figures arriving later never put the September snapshot back');

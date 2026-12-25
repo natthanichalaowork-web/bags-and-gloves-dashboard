@@ -30,7 +30,7 @@ have a calendar; if so the event is skipped for them and the Requests tab shows 
 ## Notes
 - **Live updates:** with `apiUrl` set, the dashboard checks for changes every 15 seconds (while the tab is
   open and visible). Edits in the Tasks sheet and new requests appear without reloading.
-  Without it, it falls back to the published CSV, which Google only refreshes every few minutes.
+  Without it, the dashboard shows no data.
 - **Emails** are sent from the Google account that deployed the script (limit ~100/day on a free
   Gmail account, ~1,500 on Google Workspace). Replies go straight to the requester.
 - **Requester confirmation:** requesters get a short confirmation email. Set
@@ -95,7 +95,7 @@ What protects your data:
 
 ## Changing a status now updates every sheet (version 2026-11-05)
 - Saving a status writes **both** the Tasks tab and the Designer Automation sheet whenever the task exists in both: matched by Designer ID, or — for a task without one — by an exact match of its name with a designer "Content" (only if that match is unique; the Audit log says "matched by name").
-- The dashboard now reads the designer sheet through the script (`?action=designer`) instead of Google's cached CSV export, so a status you just saved is already there on the next refresh. The CSV is only a fallback.
+- The dashboard now reads the designer sheet through the script (`?action=designer`) instead of Google's cached CSV export, so a status you just saved is already there on the next refresh.
 - A status you just saved stays on screen for up to 10 minutes or until the sheets show it, so a slow copy of a sheet can never flip it back.
 - **The health link belongs to the script, not the dashboard**: open `https://script.google.com/macros/s/…/exec?action=health` (your web app URL ending in `/exec`), not the github.io address. Add `?action=designer` to the same URL to see the live designer rows.
 - After pasting the new `Code.gs`: **Deploy → Manage deployments → ✏️ → New version → Deploy**.
@@ -166,7 +166,7 @@ The dashboard's **Scorecard** tab reads four feeds from the web app. They return
 | `?action=leads&year=2027` | Lead file | 2027 KPI scores, marketing tracking (qualified leads, sources, reasons, data accuracy), sales tracking (pipeline, win rate, follow-ups, exhibition, communication log) |
 | `?action=fbleads` | Email automation file | Facebook leads (today, 7 and 30 days, campaigns, ads), cleaned/hot leads, e-mail stats |
 | `?action=ecom` | E-commerce tracker | Campaign pipeline Plan→Assets→QA→Ready→Live→Ended, assets, milestones, content, Shopee/TikTok performance |
-| `?action=shopee` | Shopee database | Live daily/ads/cash tabs (the dashboard falls back to the published CSV if this fails) |
+| `?action=shopee` | Shopee database | Live daily/ads/cash tabs |
 
 **Setup**
 1. Paste the whole `Code.gs`, save, then **Deploy → Manage deployments → ✏️ Edit → New version → Deploy**.
@@ -205,10 +205,10 @@ Marketing team members sign in with their Google account and see the whole dashb
 Set `googleClientId` in `SETTINGS` (top of `index.html`) to the same Client ID and publish. Until you do, the page does not ask for sign-in.
 
 **4. Close the other doors (important)**
-While the gate is on, the page no longer reads any published CSV. But those links still work for anyone who has them, so also stop publishing them:
+The page never reads a published CSV any more. Old published links still work for anyone who has them, so also close them:
 - Tasks sheet, Shopee database, Lead summary: **File → Share → Publish to web → Stop publishing**.
-- Designer sheet and the lead/email/e-commerce files: set sharing to **Restricted** (the script runs as you, so it still reads them).
-- The first page of `index.html` still contains a saved snapshot (tasks, Shopee numbers up to 30 Sep). That snapshot is visible in the page source; the live data is not.
+- Every sheet the script reads (Tasks, designer, lead, email, e-commerce, Shopee) and every linked document: set **General access** to **Restricted**. The account that deploys the script must keep access, because the script reads the sheets as that account.
+- Never paste figures, tasks, events or document links into `index.html`: the repository and the page source are public. Use the private content file below.
 
 **Changing the list later:** edit `EMAILS` in `setAccess()` and run it again (no redeploy needed). `clearAccess()` turns the gate off in the script.
 
@@ -224,3 +224,24 @@ share every week (see `drive-sync/README.md`). To turn it on:
 The scan is stored in one file, `design-drive-index.b64`, in the deploying account's Google Drive, and is served only
 to signed-in people on the marketing list (`?action=drive` and `?action=driveindex`). The file list is never served
 while access control is off.
+
+## Private dashboard content (script `2026-12-25a`)
+
+The saved figures (Meta, September leads and content, early Shopee months), project status, dates, goals and briefs, Drive links and key
+dates are no longer in the public page. They live in one JSON file in Google Drive and are served only to signed-in people on the
+marketing list (`?action=hub`).
+
+1. Upload the private JSON file to the Google Drive of the account that deploys the script. Keep it **Restricted**. Never commit it here.
+2. Copy its link. In Apps Script open **Project settings → Script properties → Add script property**: name `HUB_FILE`, value = the link.
+3. Paste the latest `Code.gs`, then **Deploy → Manage deployments → ✏️ → New version → Deploy**.
+4. Run `selfTest`: "Private dashboard content (HUB_FILE)" must show ✔.
+
+To change a figure or a project later, edit the JSON and use **Manage versions → Upload new version** on the same Drive file: the link stays the same.
+Shape: `{ asOf, links: {}, projects: { "<project id>": { status, start, due, approver, goal, briefUrl } }, feed: [], milestones: [["yyyy-mm-dd", "text"]], perf: { shopeeMonthly, shopeeAds, augCash, meta, leads, content }, th: { "English": "Thai" } }`.
+Without the file the dashboard still works; those sections say they are not set up yet.
+
+## Free slots on the public request form (script `2026-12-25a`)
+
+`?action=availability` needs no sign-in. It returns, per person, only the number of open tasks and one date, never a task name, and is cached for 60 seconds.
+The rules match the dashboard's own Team availability; `SLOT_HORIZON_DAYS` in `Code.gs` must stay equal to `slotHorizonDays` in `index.html`.
+Until this version is deployed the form simply does not state a workload.

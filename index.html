@@ -305,7 +305,7 @@ h2{color:var(--navy);font-family:"Playfair Display","Noto Sans Thai",serif;font-
 .cifoot{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
 .cifoot img{height:34px;background:#fff;border-radius:6px;padding:2px 6px}
 @media(max-width:640px){.brandbar{padding:14px}.brandbar .logo img{height:48px}.gantt{grid-template-columns:1fr}}
-@media print{.header-actions,nav.tabs{display:none}.hidden{display:block!important}.brandbar{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+@media print{.header-actions,nav.tabs{display:none}.signed-in section.hidden[id^="tab-"]{display:block!important}.brandbar{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 
 /* ---- Practical / mobile-first additions ---- */
 .myday{padding:18px;margin-bottom:18px;border-top:4px solid var(--gold)}
@@ -518,17 +518,12 @@ h2{color:var(--navy);font-family:"Playfair Display","Noto Sans Thai",serif;font-
         <div class="card" id="workload"></div>
       </div>
       <div>
-        <div class="section-head"><h2>Drive links</h2><span class="sub">Snapshot from 30 Sep 2026</span></div>
+        <div class="section-head"><h2>Drive links</h2><span class="sub" id="feedWhen"></span></div>
         <div class="card feed" id="feed"></div>
       </div>
     </div>
-    <div class="section-head"><h2>Design drive storage</h2><span class="sub" id="ddWhen">Snapshot from 16 Dec 2026</span></div>
+    <div class="section-head"><h2>Design drive storage</h2><span class="sub" id="ddWhen"></span></div>
     <div class="grid stats dd-cards" id="designDrive" data-goto="drive" role="link" tabindex="0" title="Open the Design drive table of contents">
-      <div class="card stat late"><div class="n">341 GB</div><div class="l">Free space left</div><div class="h">of 1,800 GB · 81% full</div>
-        <div class="bar" role="img" aria-label="81% of the disk is used" style="margin-top:8px"><i style="width:81%;background:var(--review)"></i></div></div>
-      <div class="card stat"><div class="n">1,435 GB</div><div class="l">Design folder</div><div class="h">98% of the used space</div></div>
-      <div class="card stat"><div class="n">85,354</div><div class="l">Files</div><div class="h">in 9,911 folders</div></div>
-      <div class="card stat"><div class="n">923 GB</div><div class="l">Biggest: 01 BAGS</div><div class="h">03 TELL TO TAKE 414 GB · 02 T&amp;A 23 GB</div></div>
     </div>
     <div class="btns" style="margin-top:10px"><button class="btn primary" type="button" data-goto="drive">Open the table of contents →</button></div>
     <div class="section-head"><h2>Connected sheets</h2><span class="sub">Where every number comes from · live status</span></div>
@@ -653,7 +648,7 @@ h2{color:var(--navy);font-family:"Playfair Display","Noto Sans Thai",serif;font-
     <div id="perf"></div>
   </section>
 
-  <footer><div class="cifoot"><img src="logo.png" alt="" height="34"><span>© Bags and Gloves · Marketing Team Hub</span></div><span id="footNote">Tasks, designer work, Shopee and leads update live. The calendar is a saved copy from 27 Oct 2026; Drive links, Meta and content numbers are a 30 Sep 2026 snapshot.</span></footer>
+  <footer><div class="cifoot"><img src="logo.png" alt="" height="34"><span>© Bags and Gloves · Marketing Team Hub</span></div><span id="footNote"></span></footer>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -669,16 +664,10 @@ h2{color:var(--navy);font-family:"Playfair Display","Noto Sans Thai",serif;font-
    ========================================================= */
 const SETTINGS = {
   teamName: "Bags and Gloves — Marketing Team",
-  lastUpdated: "2026-09-30",
-  calendarUpdated: "2026-10-27",
   maxOpenTasks: 12,
   slotHorizonDays: 14,   // a task takes a slot when it is overdue or due within this many days
-  // Task list lives in Google Sheets. Paste the "Publish to web" CSV link of the Tasks tab here (one time only).
-  // Leave "" to use the built-in MANUAL_TASKS list below instead.
-  tasksSheetCsv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRmB6nSxgWueNSbv925hwCFLEEJkfRJyN-p1LfJx_jqJ-RZsXDjRf3kFzZxvw2Z0MmzxGRVmv2-OCdY/pub?output=csv",
-  // Link the "+ Add task" button opens (the sheet itself, only people with access can edit)
   // Request Desk web app (Google Apps Script). Paste the Web app URL here after following apps-script/SETUP.md.
-  // Set: live updates every pollSeconds + the request form can send email. Empty: falls back to the published CSV.
+  // Every number, task and calendar event comes from it after sign-in. Never paste figures, tasks or published CSV links into this file: it is public.
   apiUrl: "https://script.google.com/macros/s/AKfycbyIOHNP49EVmdlFexY_Fc0hadluLmhOab2t3PxiODMe4I6liWW3MqodTHhWFltXU50HaQ/exec",
   // Access: set googleClientId (a public OAuth client ID, see apps-script/SETUP.md) to turn the marketing-only gate on.
   // With it set, only people signed in with a Google account on the script's list see the dashboard; everyone else sees only the Request form.
@@ -688,21 +677,8 @@ const SETTINGS = {
   masterPlanUrl: "https://docs.google.com/presentation/d/1cDOOhjimBHc14ytQwjsh7t0VDm69JjnHYO4XnySvHRY/edit",                              // 2027 Marketing Master Plan slides
   pollSeconds: 15,
   calendarPollSeconds: 300,
-  csvPollSeconds: 60,
-  // Designer Automation sheet (shared by link). Replaces the saved designer plan with live data; Cancelled rows are skipped.
-  designerSheetCsv: "https://docs.google.com/spreadsheets/d/1VZjyodbbljTgY38JZPLnzcvxsmlD-sE0BCpBxEbDaCw/export?format=csv&gid=1652540681",
   designerPollSeconds: 20,
-  // Shopee Performance Database (published to web, one CSV per tab). Replaces the saved Shopee numbers below when it loads.
-  shopeeDailyCsv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS0nMjupfnnn5bjDHxAISQq3-7s_WJ-bxFZwt1kmYlmMJW1Uii9kFDdkWSz9d6cM4qMiC32g5eSpMQG/pub?output=csv&gid=1828733407",
-  shopeeAdsCsv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS0nMjupfnnn5bjDHxAISQq3-7s_WJ-bxFZwt1kmYlmMJW1Uii9kFDdkWSz9d6cM4qMiC32g5eSpMQG/pub?output=csv&gid=1408422781",
-  shopeeCashCsv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS0nMjupfnnn5bjDHxAISQq3-7s_WJ-bxFZwt1kmYlmMJW1Uii9kFDdkWSz9d6cM4qMiC32g5eSpMQG/pub?output=csv&gid=653929068",
-  shopeePollSeconds: 300,
-  // Phase 1 Lead Database — summary "Dashboard" tab only (totals, no names or contact details). Never point this at the Leads tab.
-  leadsSummaryCsv: "https://docs.google.com/spreadsheets/d/14I-RkM9BsUbYD6WuVNyQoMEQlZYMGrq2d2XtXxZIcko/export?format=csv&gid=850367475",
-  // More tabs of the same designer sheet (same columns), read by tab name. Add "2028" etc. here and in apps-script CONFIG.DESIGNER_TABS.
-  designerExtraTabs: ["2027"],
-  designerSheetId: "1VZjyodbbljTgY38JZPLnzcvxsmlD-sE0BCpBxEbDaCw",
-  designerFrom: "2026-09-20",   // only designer rows published on/after this date   // Google only refreshes the published CSV every few minutes
+  designerFrom: "2026-09-20",   // only designer rows published on/after this date
   tasksSheetEdit: "https://docs.google.com/spreadsheets/d/11Xh4zGImypXjkDXm8GUeibSFFwUdgyKNTYzCBQnMeg8/edit"
 };
 
@@ -714,84 +690,30 @@ const TEAM = [
   { id: "mkt",     name: "Marketing (shared)", role: "Tasks assigned to 'MKT'" }
 ];
 
-const LINKS = {
-  designer:  "https://docs.google.com/spreadsheets/d/1VZjyodbbljTgY38JZPLnzcvxsmlD-sE0BCpBxEbDaCw/edit",
-  shopee:    "https://docs.google.com/spreadsheets/d/1ik6o8u_aLo9AZMit4aodSJh5snKpl342rP7njLbU65E/edit",
-  leads:     "https://docs.google.com/spreadsheets/d/14I-RkM9BsUbYD6WuVNyQoMEQlZYMGrq2d2XtXxZIcko/edit",
-  ads1516:   "https://docs.google.com/document/d/10qxP-f8apiZvIuJS1F5f7PfXBsMWEx6K7TlPsCnxBt4/edit",
-  ann30:     "https://docs.google.com/spreadsheets/d/1JNht1PwkHSZ0EtPBX-Dj30K36n5Wb_3ygBgGx9QpON8/edit",
-  newsletter:"https://docs.google.com/document/d/1dtgDPuYcPjwXMgl2Scql030OZaa3_RcSzOjq8iS-Jaw/edit",
-  ceoFolder: "https://drive.google.com/drive/folders/1dwed0Zwj9C-WXCET3gbWkRYM87AUwIX8",
-  fbLeads:   "https://docs.google.com/spreadsheets/d/1bzN3E9O9aoOpBraXhnlUgybT9M4MQXRYaqSatqfE4QM/edit"
-};
+/* ---------- Private content ----------
+   This file is public, so it holds no figures, tasks, calendar events, document links or project details.
+   They arrive after sign-in from the Apps Script (?action=hub, see "Private dashboard content" in apps-script/SETUP.md)
+   and are wiped again on sign-out (resetPrivate). */
+const LINKS = {}, FEED = [], MILESTONES = [];
+const emptyPerf = () => ({ shopeeMonthly: [], shopeeAds: [], augCash: null, shopeeLive: "", meta: null, leadsLive: false, leads: null, content: null });
+let PERF = emptyPerf();
 
+/* Public part of the project list: names only (the request form offers them). Status, dates, goals and briefs are private content. */
 const PROJECTS = [
   /* kind: "adhoc" = work outside the department's core marketing plan (edit freely). */
-  { id: "adhoc", kind: "adhoc", name: "Ad-hoc requests", channel: "Ad-hoc", owner: "nat", status: "In progress", start: "", due: "",
-    goal: "Urgent requests from other teams or management that were not in the marketing plan. Log them in the Tasks sheet with project = Ad-hoc." },
-  { id: "paid-ads", name: "Paid Ads Phase 2 — Meta (Ads 13–18)", channel: "Meta Ads", owner: "nat", status: "In progress",
-    start: "2026-09-30", due: "2026-10-27", approver: "Bo",
-    goal: "Switch to product-in-use creative. Ad 15 = Product Route (cold), Ad 16 = Try Before Scale (warm only). Targets: CPL ≤ ฿300 / ฿350 and ≥ 50% A/B leads. Review 5–7 Oct.",
-    briefUrl: LINKS.ads1516 },
-  { id: "line-oa", name: "LINE OA broadcasts — Sep / Oct", channel: "LINE OA", owner: "nat", status: "In progress",
-    start: "2026-09-01", due: "2026-10-29",
-    goal: "Twice-weekly broadcasts at 10:30: product fit, 30th-year LINE-only code, กินเจ Kitchen Switch, Bag Price Decoder, reorder.",
-    briefUrl: LINKS.designer },
-  { id: "ceo-lens", name: "Woon's Lens — CEO branding", channel: "Social", owner: "nat", status: "In progress",
-    start: "2026-09-03", due: "2026-10-30", approver: "K. Woon",
-    goal: "CEO-led series: 'คดีสเปกผิด', Certificate Court, 3 questions before a quote, material matchmaker.",
-    briefUrl: LINKS.ceoFolder },
-  { id: "house-brand", name: "House Brand launch — Built From Real Work", channel: "Marketplace / Social", owner: "nat", status: "In progress",
-    start: "2026-09-22", due: "2026-10-28",
-    goal: "Launch 8 Oct. Proof board, use-case map, daily-use test and material guide for HDPE / CPE / Hybrid / Apron.",
-    briefUrl: LINKS.designer },
-  { id: "d1010", name: "10.10 campaign", channel: "Shopee / Social", owner: "nat", status: "Planning",
-    start: "2026-10-07", due: "2026-10-10",
-    goal: "'หยิบเซ็ตตามงาน' — add-to-cart tease 7 Oct, reminder + กินเจ 9 Oct, one-day push 10 Oct.",
-    briefUrl: LINKS.designer },
-  { id: "content", name: "Corporate & B2C content calendar", channel: "Social", owner: "nat", status: "In progress",
-    start: "2026-09-01", due: "2026-10-30",
-    goal: "Corporate trust, B2C buying guides, creator real-work tests and website articles.",
-    briefUrl: LINKS.designer },
-  { id: "anniversary", kind: "adhoc", name: "30th Anniversary", channel: "Corporate", owner: "nat", status: "In progress",
-    start: "2026-09-11", due: "2026-09-30",
-    goal: "CEO video message, thank-you letters, anniversary key visuals, merit-making (24 Sep) and sports day (25 Sep).",
-    briefUrl: LINKS.ann30 },
-  { id: "newsletter", kind: "adhoc", name: "Internal newsletter — Issue 07", channel: "Internal", owner: "nat", status: "In progress",
-    start: "2026-09-25", due: "2026-09-30",
-    goal: "September issue covering the 30th anniversary. Next data collection 26 Oct.",
-    briefUrl: LINKS.newsletter },
-  { id: "lead-engine", name: "Lead engine Phase 1 — LINE OA + website", channel: "CRM", owner: "nat", status: "In progress",
-    start: "2026-08-31", due: "",
-    goal: "One lead database for LINE OA, website, Meta and Google leads with grading and follow-up SLA.",
-    briefUrl: LINKS.leads },
-  { id: "report", name: "E-commerce performance reporting", channel: "Reporting", owner: "nat", status: "In progress",
-    start: "2026-09-01", due: "2026-10-17",
-    goal: "Shopee / Lazada / Makro PRO monthly reviews and the Month-1 'Prove the choice' review.",
-    briefUrl: LINKS.shopee }
+  { id: "adhoc", kind: "adhoc", name: "Ad-hoc requests", channel: "Ad-hoc", owner: "nat" },
+  { id: "paid-ads", name: "Paid Ads Phase 2 — Meta (Ads 13–18)", channel: "Meta Ads", owner: "nat" },
+  { id: "line-oa", name: "LINE OA broadcasts — Sep / Oct", channel: "LINE OA", owner: "nat" },
+  { id: "ceo-lens", name: "Woon's Lens — CEO branding", channel: "Social", owner: "nat" },
+  { id: "house-brand", name: "House Brand launch — Built From Real Work", channel: "Marketplace / Social", owner: "nat" },
+  { id: "d1010", name: "10.10 campaign", channel: "Shopee / Social", owner: "nat" },
+  { id: "content", name: "Corporate & B2C content calendar", channel: "Social", owner: "nat" },
+  { id: "anniversary", kind: "adhoc", name: "30th Anniversary", channel: "Corporate", owner: "nat" },
+  { id: "newsletter", kind: "adhoc", name: "Internal newsletter — Issue 07", channel: "Internal", owner: "nat" },
+  { id: "lead-engine", name: "Lead engine Phase 1 — LINE OA + website", channel: "CRM", owner: "nat" },
+  { id: "report", name: "E-commerce performance reporting", channel: "Reporting", owner: "nat" }
 ];
-
-/* Tasks written by hand (from Calendar and project sheets).
-   Designer tasks are loaded from the Designer Automation sheet below (DESIGN_TASKS). */
-const MANUAL_TASKS = [
-  { project: "paid-ads", title: "Launch Ad 13 + Ad 14 — Wrong Fit Cost + House Brand Proof", assignee: "nat", status: "doing", due: "2026-09-30", priority: "High", src: "Calendar" },
-  { project: "paid-ads", title: "Launch Ad 15 + Ad 16 — Product Route + Try Before Scale", assignee: "nat", status: "doing", due: "2026-09-30", priority: "High", src: "Calendar" },
-  { project: "paid-ads", title: "Approve Ads 15 + 16 final artwork and copy", assignee: "sadanan", status: "review", due: "2026-09-29", priority: "High", src: "Ads 15+16 brief" },
-  { project: "paid-ads", title: "Approve sample policy (blocker for Ad 16)", assignee: "sadanan", status: "todo", due: "2026-09-30", priority: "High", src: "Ads 15+16 brief" },
-  { project: "paid-ads", title: "Get Sales to grade Ads 11 + 12 leads (A/B/C) before review", assignee: "nat", status: "todo", due: "2026-10-05", priority: "High", src: "Ads 15+16 brief" },
-  { project: "paid-ads", title: "Optimise Ad 13 + 14 (first round)", assignee: "nat", status: "todo", due: "2026-10-06", priority: "Medium", src: "Calendar" },
-  { project: "paid-ads", title: "Optimise Ad 15 + 16", assignee: "nat", status: "todo", due: "2026-10-15", priority: "Medium", src: "Calendar" },
-  { project: "paid-ads", title: "Optimise Ad 17 + 18", assignee: "nat", status: "todo", due: "2026-10-27", priority: "Medium", src: "Calendar" },
-  { project: "report", title: "September e-commerce management review", assignee: "nat", status: "doing", due: "2026-09-30", priority: "High", src: "Calendar" },
-  { project: "report", title: "Sales follow-up review — leads from House Brand & Ads", assignee: "nat", status: "todo", due: "2026-10-13", priority: "Medium", src: "Calendar" },
-  { project: "report", title: "Month 1 review — PROVE THE CHOICE", assignee: "nat", status: "todo", due: "2026-10-17", priority: "High", src: "Calendar" },
-  { project: "newsletter", title: "Marketing: finalise internal newsletter", assignee: "nat", status: "doing", due: "2026-09-30", priority: "High", src: "Calendar" },
-  { project: "ceo-lens", title: "CEO branding brief (with Content Creator & Bo)", assignee: "nat", status: "todo", due: "2026-10-09", priority: "Medium", src: "Calendar" },
-  { project: "content", title: "Website article (4)", assignee: "nat", status: "todo", due: "2026-10-12", priority: "Medium", src: "Calendar" },
-  { project: "lead-engine", title: "Connect n8n webhook → test one lead → activate production URL", assignee: "nat", status: "todo", due: "", priority: "Medium", src: "Lead database" },
-  { project: "anniversary", title: "Edit and finalise CEO anniversary video", assignee: "mkt", status: "doing", due: "2026-09-28", priority: "High", src: "30th Anniversary sheet" },
-  { project: "anniversary", title: "Print thank-you letters & blue envelopes (50)", assignee: "mkt", status: "todo", due: "2026-09-21", priority: "Medium", src: "30th Anniversary sheet" }
-];
+const PROJECT_PRIVATE = ["status", "start", "due", "approver", "goal", "briefUrl"];
 
 /* =========================================================
    REQUEST FORM — what people outside the department can ask for.
@@ -855,3779 +777,9 @@ const REQUEST_TYPES = [
   { id: "other", icon: "✏️", label: "Something else", hint: "Not sure where it fits? Start here", people: ["nat"], lead: 5, hours: 3, fields: [] }
 ];
 
-/* Latest files in the team's Drive (manual list) */
-const FEED = [
-  { d: "2026-09-30", title: "Phase 1 Lead Database updated", who: "Natthanicha", url: LINKS.leads },
-  { d: "2026-09-30", title: "Shopee Performance Database updated", who: "Natthanicha", url: LINKS.shopee },
-  { d: "2026-09-30", title: "Designer Automation — task statuses", who: "Chat bot / team", url: LINKS.designer },
-  { d: "2026-09-29", title: "30th Anniversary task sheet", who: "Sales & Marketing", url: LINKS.ann30 },
-  { d: "2026-09-28", title: "Content video W1C3 + cover uploaded", who: "Content Creator", url: "https://drive.google.com/drive/folders/1ksnFrjcTOusC6yn7lB3wTtNebFjwAwzV" },
-  { d: "2026-09-28", title: "September internal newsletter (Issue 07)", who: "Natthanicha", url: LINKS.newsletter },
-  { d: "2026-09-28", title: "Ads 15 + 16 content brief", who: "Natthanicha", url: LINKS.ads1516 },
-  { d: "2026-09-27", title: "CEO video clips uploaded", who: "K. Woon", url: LINKS.ceoFolder },
-  { d: "2026-09-26", title: "Facebook campaign leads export", who: "Natthanicha", url: LINKS.fbLeads }
-];
-
-/* Performance numbers (from Drive sheets, as of 30 Sep 2026) */
-const PERF = {
-  shopeeMonthly: [ // confirmed sales (THB) and confirmed orders
-    { m: "Jan", sales: 40923, orders: 210 }, { m: "Feb", sales: 43485, orders: 210 },
-    { m: "Mar", sales: 78515, orders: 318 }, { m: "Apr", sales: 67217, orders: 388 },
-    { m: "May", sales: 62445, orders: 433 }, { m: "Jun", sales: 72666, orders: 529 },
-    { m: "Jul", sales: 56681, orders: 326 }, { m: "Aug", sales: 87358, orders: 603 }
-  ],
-  shopeeAds: [ // month, impressions, clicks, orders, ad sales, spend
-    { m: "Apr", impr: 39178, clicks: 964, orders: 95, sales: 11653, spend: 3903 },
-    { m: "Jun", impr: 185140, clicks: 5162, orders: 399, sales: 46347, spend: 19443 },
-    { m: "Jul", impr: 74944, clicks: 1885, orders: 140, sales: 17490, spend: 7920 },
-    { m: "Aug", impr: 120059, clicks: 3733, orders: 297, sales: 35649, spend: 12739 },
-    { m: "Sep*", impr: 42351, clicks: 1391, orders: 164, sales: 20316, spend: 5000 }
-  ],
-  augCash: { m: "Aug", settled: 78114, fees: 23829, voucher: 4204, netCash: 46100, adSpend: 12739 },
-  shopeeLive: "",   // set to a time string once the Shopee sheet has loaded
-  meta: { period: "1 Jul – 27 Sep", spend: 69002, ctr: "0.99%", leads: 247, cpl: 279,
-    creatives: [
-      { name: "Food HORECA — industry used", spend: 38039, leads: 158, cpl: 241 },
-      { name: "Food manufacturing — industry used", spend: 9702, leads: 28, cpl: 346 },
-      { name: "Ad 11 — Wrong Fit Trigger", spend: 3413, leads: 11, cpl: 310 },
-      { name: "Ad 12 — Product-fit Conversion", spend: 445, leads: 1, cpl: 445 },
-      { name: "Comparing Latex — comparison", spend: 11721, leads: 23, cpl: 510 },
-      { name: "One Glove for All — industry insights", spend: 3566, leads: 1, cpl: 3566 }
-    ] },
-  leadsLive: false,
-  leads: { total: 149, line: 137, web: 12, graded: 12, gradeB: 11, quotes: 0, won: 0, slaOverdue: 136 },
-  content: { month: "September", total: 72, published: 20, approved: 9, briefed: 41, cancelled: 2, oct: 49, nov: 35 }
-};
-
-/* Designer tasks from the "Bags_and_Gloves_Designer_Automation" sheet
-   (the Google Chat designer bot). Publish dates 20 Sep – 31 Oct.
-   Status map: Briefed → todo · In Design → doing · Draft/Revision → review · Approved/Published → done */
-const GENERATED = {
-"events": [
-{
-"d": "2026-09-01",
-"t": "",
-"title": "PREP — มี Certificate แล้ว เอาไปใช้ตัดสินใจอะไรต่อ?",
-"cat": "prep"
-},
-{
-"d": "2026-09-01",
-"t": "",
-"title": "[ADS] AD11+AD12 Launch: Proof + Final CTA",
-"cat": "ads",
-"who": [
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-01",
-"t": "",
-"title": "[CORP] C45: TikTok BTS: Texture comparison",
-"cat": "content",
-"who": [
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-01",
-"t": "",
-"title": "[LINE] SEP01: Process Impact: ถุงมือ 1 คู่ ส่งผลต่ออะไรอีกบ้าง?",
-"cat": "line"
-},
-{
-"d": "2026-09-01",
-"t": "",
-"title": "[Management] รายงานผล E-commerce เดือนสิงหาคม",
-"cat": "review"
-},
-{
-"d": "2026-09-01",
-"t": "",
-"title": "[SEP] Traffic Baseline — Search Ads ราคาปกติ",
-"cat": "ecom",
-"end": "2026-09-05"
-},
-{
-"d": "2026-09-01",
-"t": "10:30",
-"title": "POST — ถุงมือที่เหมาะกับงาน 1 คู่ ส่งผลต่ออะไรอีกบ้าง?",
-"cat": "content"
-},
-{
-"d": "2026-09-02",
-"t": "",
-"title": "[CORP] C46: IG Carousel: Product Selection Checklist",
-"cat": "content",
-"who": [
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-02",
-"t": "",
-"title": "[ECOM 13: Final Month Promo Push] Makro Pro / Shopee / Lazada",
-"cat": "ecom"
-},
-{
-"d": "2026-09-02",
-"t": "",
-"title": "[SEP] QA — เช็ก Listing และ Tracking หลังแก้",
-"cat": "ecom"
-},
-{
-"d": "2026-09-03",
-"t": "",
-"title": "Line Shopping Proposal",
-"cat": "line"
-},
-{
-"d": "2026-09-03",
-"t": "10:00",
-"title": "[WOON] Woon Explains: กว่าจะเป็นถุงมือพลาสติก",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-09-03",
-"t": "11:30",
-"title": "[9.9 CONTENT] Poster 1 — Product Selector Carousel",
-"cat": "ecom",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-09-03",
-"t": "14:00",
-"title": "Marketing Monthly Meeting",
-"cat": "team",
-"who": [
-"Bo",
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-04",
-"t": "",
-"title": "PREP — ถาม scope / use case / documentation ก่อนส่ง quote",
-"cat": "prep"
-},
-{
-"d": "2026-09-04",
-"t": "",
-"title": "[9.9] Pre-heat — สร้าง Visibility ก่อน Flash",
-"cat": "ecom",
-"end": "2026-09-08"
-},
-{
-"d": "2026-09-04",
-"t": "",
-"title": "[CORP] C47: IG Visual: Product Recommendation",
-"cat": "content",
-"who": [
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-04",
-"t": "",
-"title": "[LINE] SEP04: 4 ข้อมูลที่ทำให้แนะนำสินค้าและส่ง Quote ได้เร็วขึ้น",
-"cat": "line"
-},
-{
-"d": "2026-09-04",
-"t": "10:30",
-"title": "POST — 4 ข้อมูลที่ต้องมีก่อนแนะนำสินค้า",
-"cat": "content"
-},
-{
-"d": "2026-09-05",
-"t": "",
-"title": "[CORP] C48: LinkedIn: Specification Clarity ลด Operational Risk",
-"cat": "content"
-},
-{
-"d": "2026-09-05",
-"t": "11:30",
-"title": "[9.9 CONTENT] Poster 2 — Pain Point",
-"cat": "ecom",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-09-06",
-"t": "",
-"title": "[9.9] Final Price & Inventory Gate",
-"cat": "ecom"
-},
-{
-"d": "2026-09-07",
-"t": "",
-"title": "Bags & Gloves: Website Article (3)",
-"cat": "content"
-},
-{
-"d": "2026-09-07",
-"t": "",
-"title": "[HYBRID LITE] Post 1 — Tease & Reveal: LIGHT IS ABOUT TO GO DARK",
-"cat": "content",
-"who": [
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-07",
-"t": "",
-"title": "[REVIEW] Proof Review: AD11 + Claims",
-"cat": "review"
-},
-{
-"d": "2026-09-07",
-"t": "10:00",
-"title": "[WOON] Work With Woon: วันที่ต้องเลือกสินค้าให้ลูกค้า",
-"cat": "ceo"
-},
-{
-"d": "2026-09-07",
-"t": "11:30",
-"title": "[9.9 CONTENT] Poster 3 — Offer Reveal",
-"cat": "ecom",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-09-08",
-"t": "",
-"title": "PREP — เรื่องเล็กใน Protection ที่กลายเป็นต้นทุนที่มองไม่เห็น",
-"cat": "prep"
-},
-{
-"d": "2026-09-08",
-"t": "",
-"title": "[9.9] Go/No-Go Checklist",
-"cat": "ecom"
-},
-{
-"d": "2026-09-08",
-"t": "",
-"title": "[CORP] C49: FB Factory Trust: Quality Starts Before Delivery",
-"cat": "content",
-"who": [
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-08",
-"t": "",
-"title": "[LINE] SEP08: Commerce Moment: ก่อนกดซื้อช่วงแคมเปญ เช็กงานก่อน",
-"cat": "line"
-},
-{
-"d": "2026-09-08",
-"t": "10:30",
-"title": "POST — มี Certificate แล้ว เอาไปใช้ตัดสินใจอะไรต่อ?",
-"cat": "content"
-},
-{
-"d": "2026-09-08",
-"t": "10:30",
-"title": "[9.9 CONTENT] Poster 4 — Countdown",
-"cat": "ecom",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-09-09",
-"t": "",
-"title": "Post the Makro Pro: End of the Month Push",
-"cat": "ecom"
-},
-{
-"d": "2026-09-09",
-"t": "",
-"title": "[9.9] Conversion Day — Limited Acquisition Test",
-"cat": "ecom"
-},
-{
-"d": "2026-09-09",
-"t": "",
-"title": "[CORP] C50: FB Carousel: Quality Checklist ก่อนเลือก Supplier",
-"cat": "content",
-"who": [
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-09",
-"t": "",
-"title": "[ECOM 14: ROAS & SKU Performance Review] Shopee / Lazada / Makro Pro",
-"cat": "ecom"
-},
-{
-"d": "2026-09-09",
-"t": "09:09",
-"title": "[9.9 CONTENT] Poster 5 — Main Campaign",
-"cat": "ecom",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-09-09",
-"t": "18:00",
-"title": "[9.9 CONTENT] Poster 6 — Evening Product Selector",
-"cat": "ecom",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-09-09",
-"t": "21:00",
-"title": "[9.9 CONTENT] Poster 7 — Final Call",
-"cat": "ecom",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-09-10",
-"t": "",
-"title": "PREP — จากเลือกผิด 1 จุด → กระทบทั้ง process อย่างไร",
-"cat": "prep"
-},
-{
-"d": "2026-09-10",
-"t": "",
-"title": "[9.9] Harvest — Retarget + Bundle",
-"cat": "ecom",
-"end": "2026-09-13"
-},
-{
-"d": "2026-09-10",
-"t": "",
-"title": "[HYBRID LITE] Post 2 — Why Hybrid Lite? เบา...แต่ไม่บอบบาง",
-"cat": "content",
-"who": [
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-10",
-"t": "",
-"title": "[REVIEW] Sales Conversion Review",
-"cat": "review"
-},
-{
-"d": "2026-09-10",
-"t": "10:00",
-"title": "[WOON] Woon Personal Code: มีเวลา 10 นาที ดูงานอะไรก่อน",
-"cat": "ceo"
-},
-{
-"d": "2026-09-10",
-"t": "10:30",
-"title": "POST — เอกสารเดียว คนละคำถาม: QA vs Procurement vs Operations",
-"cat": "content"
-},
-{
-"d": "2026-09-10",
-"t": "10:30",
-"title": "[9.9 CONTENT] Poster 8 — Last Chance (Conditional)",
-"cat": "ecom",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-09-11",
-"t": "",
-"title": "PREP — เราเห็นปัญหาเดิมซ้ำ ๆ เลยต้องทำให้เลือกง่ายขึ้น",
-"cat": "prep"
-},
-{
-"d": "2026-09-11",
-"t": "",
-"title": "Update the Line Broadcast message",
-"cat": "line"
-},
-{
-"d": "2026-09-11",
-"t": "",
-"title": "[CORP] C51: FB Reel: Quality checkpoint / inspection",
-"cat": "content",
-"who": [
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-11",
-"t": "",
-"title": "[LINE] SEP11: Certificate → Decision Tool: มีเอกสารแล้ว ต้องดูอะไรต่อ?",
-"cat": "line"
-},
-{
-"d": "2026-09-11",
-"t": "",
-"title": "[Review] D+2 Post-purchase Support",
-"cat": "review"
-},
-{
-"d": "2026-09-11",
-"t": "10:30",
-"title": "POST — ถาม scope / use case / documentation ก่อนส่ง quote",
-"cat": "content"
-},
-{
-"d": "2026-09-12",
-"t": "",
-"title": "[CORP] C52: TikTok BTS: Quality checkpoint",
-"cat": "content",
-"who": [
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-13",
-"t": "",
-"title": "[CORP] C53: TikTok BTS: Sample → Check → Pack → Deliver",
-"cat": "content",
-"who": [
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-13",
-"t": "",
-"title": "[HYBRID LITE] Post 3 — OFFICIAL LAUNCH: WORK LOOKS BETTER IN BLACK",
-"cat": "content",
-"who": [
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-14",
-"t": "",
-"title": "[CORP] C54: IG Carousel: Quality Checklist",
-"cat": "content",
-"who": [
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-14",
-"t": "",
-"title": "[Management Gate #1] สรุปผล 9.9",
-"cat": "review"
-},
-{
-"d": "2026-09-14",
-"t": "10:00",
-"title": "[WOON] Woon Observes: ทำไมลูกค้าถึงเปลี่ยน Supplier ยาก",
-"cat": "ceo"
-},
-{
-"d": "2026-09-15",
-"t": "",
-"title": "PREP — Customer said → Bags and Gloves built",
-"cat": "prep"
-},
-{
-"d": "2026-09-15",
-"t": "",
-"title": "[SEP] Optimize Winning Creative & Price",
-"cat": "ecom",
-"end": "2026-09-20"
-},
-{
-"d": "2026-09-15",
-"t": "10:00",
-"title": "[WOON] Woon Choice: ราคาถูก หรือ ใช้ถูกงาน?",
-"cat": "ceo"
-},
-{
-"d": "2026-09-15",
-"t": "10:30",
-"title": "POST — เรื่องเล็กใน Protection ที่กลายเป็นต้นทุนที่มองไม่เห็น",
-"cat": "content"
-},
-{
-"d": "2026-09-16",
-"t": "",
-"title": "PREP — สิ่งที่พูดได้ / ต้องรอ approve / ห้ามพูด",
-"cat": "prep"
-},
-{
-"d": "2026-09-16",
-"t": "",
-"title": "[CORP] C56: LinkedIn: Quality Control in Plastic Protection",
-"cat": "content",
-"who": [
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-16",
-"t": "",
-"title": "[CORP] C57: FB Factory Trust: Factory Standard Update",
-"cat": "content",
-"who": [
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-16",
-"t": "",
-"title": "[ECOM 15: 3-Month E-commerce Summary] Shopee / Lazada / Makro Pro",
-"cat": "ecom"
-},
-{
-"d": "2026-09-17",
-"t": "",
-"title": "[CORP] C58: FB Use Case: Product consistency สำหรับ B2B",
-"cat": "content",
-"who": [
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-17",
-"t": "",
-"title": "[LINE B14: Campaign Recap + Final RFQ Push] LINE OA",
-"cat": "line"
-},
-{
-"d": "2026-09-17",
-"t": "",
-"title": "[LINE] SEP17: Hidden Cost Ripple: ราคาต่อกล่องไม่ใช่ต้นทุนทั้งหมด",
-"cat": "line"
-},
-{
-"d": "2026-09-17",
-"t": "",
-"title": "[REVIEW] Final 3-Month Management Review",
-"cat": "review"
-},
-{
-"d": "2026-09-17",
-"t": "",
-"title": "[SEP] Basket Push — Bundle & Bulk Purchase",
-"cat": "ecom",
-"end": "2026-09-22"
-},
-{
-"d": "2026-09-17",
-"t": "10:30",
-"title": "POST — จากเลือกผิด 1 จุด → กระทบทั้ง process อย่างไร",
-"cat": "content"
-},
-{
-"d": "2026-09-18",
-"t": "",
-"title": "PREP — อยากทดลองสินค้าใหม่ ส่งลักษณะงานให้ทีมดู",
-"cat": "prep"
-},
-{
-"d": "2026-09-18",
-"t": "",
-"title": "[Creator] Publish Practical-use Content",
-"cat": "content"
-},
-{
-"d": "2026-09-18",
-"t": "14:00",
-"title": "[REVIEW] เช็ก LP / Pixel / CTA ก่อนเริ่มรอบใหม่",
-"cat": "review"
-},
-{
-"d": "2026-09-18",
-"t": "18:00",
-"title": "POST — เราเห็นปัญหาเดิมซ้ำ ๆ เลยต้องทำให้เลือกง่ายขึ้น",
-"cat": "content"
-},
-{
-"d": "2026-09-19",
-"t": "",
-"title": "[HYBRID LITE] Post 4 — BLACK AT WORK",
-"cat": "content",
-"who": [
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-20",
-"t": "",
-"title": "[Payday] Pre-heat — เตรียม Traffic และ Offer",
-"cat": "ecom",
-"end": "2026-09-24"
-},
-{
-"d": "2026-09-21",
-"t": "",
-"title": "PREP — Creator ใช้จริงในงานเตรียมอาหาร / แพ็ก / ครัว / SME",
-"cat": "prep"
-},
-{
-"d": "2026-09-21",
-"t": "10:00",
-"title": "[TEASER] WOON’S LENS ใหม่: เราจะไม่พูดว่าสินค้าดี ถ้าอธิบายไม่ได้ว่าดียังไง",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-09-22",
-"t": "",
-"title": "[LINE] SEP22: House Brand Audition: ก่อนสินค้าจะได้ชื่อ Bags and Gloves ต้องผ่านด่านอะไร",
-"cat": "line"
-},
-{
-"d": "2026-09-22",
-"t": "",
-"title": "[Payday] Inventory & Margin Gate",
-"cat": "ecom"
-},
-{
-"d": "2026-09-22",
-"t": "10:30",
-"title": "POST — Customer said → Bags and Gloves built",
-"cat": "content"
-},
-{
-"d": "2026-09-22",
-"t": "10:30",
-"title": "[CEO] House Brand Audition: ก่อนสินค้าจะได้ชื่อ Bags and Gloves ต้องผ่านด่านอะไร",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-09-22",
-"t": "10:30",
-"title": "[CORP] House Brand Audition — ก่อนใส่ชื่อ Bags and Gloves เราดูอะไร?",
-"cat": "content"
-},
-{
-"d": "2026-09-22",
-"t": "13:30",
-"title": "30th anniversary VDO shooting",
-"cat": "team",
-"who": [
-"Content Creator",
-"Bo",
-"K. Woon",
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-23",
-"t": "",
-"title": "PREP — คดีสเปกผิด: สินค้าดี แต่ใช้ผิดจุดงานก็ยังผิดได้",
-"cat": "prep"
-},
-{
-"d": "2026-09-23",
-"t": "10:30",
-"title": "[HOUSE] House Brand Proof Board: สินค้าพร้อมใช้ ไม่ใช่สินค้าสุ่มเลือก",
-"cat": "house",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-09-24",
-"t": "",
-"title": "POST — สิ่งที่พูดได้ / ต้องรอ approve / ห้ามพูด",
-"cat": "content"
-},
-{
-"d": "2026-09-24",
-"t": "",
-"title": "PREP — Product Fit ผิด → งานสะดุดตรงไหน",
-"cat": "prep"
-},
-{
-"d": "2026-09-24",
-"t": "09:00",
-"title": "[Designer Deadline] OCT01 — 30th Year LINE-only Code artwork",
-"cat": "deadline",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-09-24",
-"t": "09:00",
-"title": "ทำบุญสำนักงานใหญ่ กทม.-วันเกิดBAG 30 ปี",
-"cat": "team",
-"who": [
-"Whole company"
-]
-},
-{
-"d": "2026-09-24",
-"t": "10:30",
-"title": "[PROOF] คดีเปิดตัว: ทำไมลูกค้าหลายคนคิดว่า Bags and Gloves ต้องสั่งผลิตเยอะเท่านั้น",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-09-25",
-"t": "",
-"title": "\"วันครบรอบการก่อตั้งบริษัทปีที่ 30 และงานกีฬาสี ประจำปี 2569\" โรงงาน-โคราช",
-"cat": "team",
-"who": [
-"Whole company"
-]
-},
-{
-"d": "2026-09-25",
-"t": "",
-"title": "POST — อยากทดลองสินค้าใหม่ ส่งลักษณะงานให้ทีมดู",
-"cat": "content"
-},
-{
-"d": "2026-09-25",
-"t": "",
-"title": "PREP — ทำไมข้อมูลก่อน quote สำคัญกว่าที่คิด",
-"cat": "prep"
-},
-{
-"d": "2026-09-25",
-"t": "",
-"title": "[LINE] SEP25: Job-to-Product Match — เลือกจากงาน ไม่ใช่เลือกจากชื่อวัสดุ",
-"cat": "line"
-},
-{
-"d": "2026-09-25",
-"t": "",
-"title": "[Tentative Payday] Conversion + Bundle Push",
-"cat": "ecom",
-"end": "2026-09-30"
-},
-{
-"d": "2026-09-25",
-"t": "10:30",
-"title": "[B2C] ไม่ต้องเริ่มจาก OEM ก็ซื้อ Bags and Gloves ได้",
-"cat": "content",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-09-25",
-"t": "10:30",
-"title": "[LINE] Ready / Bulk / OEM Route — ต้องสั่งแบบไหน?",
-"cat": "line"
-},
-{
-"d": "2026-09-25",
-"t": "16:00",
-"title": "Internal Newsletter รวบรวมข้อมูล",
-"cat": "team",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-09-26",
-"t": "",
-"title": "[HYBRID LITE] Post 5 — YOUR WORK. YOUR COLOR. Blue vs Black",
-"cat": "content",
-"who": [
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-09-27",
-"t": "",
-"title": "[Payday] Mid-Campaign Check",
-"cat": "ecom"
-},
-{
-"d": "2026-09-28",
-"t": "",
-"title": "PREP — Built From Real Work: สินค้าที่เกิดจากงานจริง",
-"cat": "prep"
-},
-{
-"d": "2026-09-28",
-"t": "",
-"title": "PREP — ทำไม Bags and Gloves ถึงใส่ชื่อของตัวเองบนสินค้า",
-"cat": "prep"
-},
-{
-"d": "2026-09-28",
-"t": "",
-"title": "[SEP] Repeat Purchase Push",
-"cat": "ecom",
-"end": "2026-09-30"
-},
-{
-"d": "2026-09-28",
-"t": "10:30",
-"title": "[TEASER] มีโลโก้มาตรฐาน ไม่ได้แปลว่าใช้ได้ทุกงาน",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-09-29",
-"t": "",
-"title": "[LINE] SEP29: Creator Real-work Test Vote: อยากให้ลองอะไรจริง?",
-"cat": "line"
-},
-{
-"d": "2026-09-29",
-"t": "09:00",
-"title": "[Designer Deadline] OCT06 — กินเจ Kitchen Switch artwork",
-"cat": "deadline",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-09-29",
-"t": "10:30",
-"title": "Certificate Court: ขอค้านค่ะ ISO ไม่ได้แปลว่าสินค้าทุกตัวพูดได้เหมือนกัน",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-09-29",
-"t": "18:00",
-"title": "[CREATOR] Vote งานทดลองจริง — อยากเห็น Creator ทดสอบอะไร?",
-"cat": "content"
-},
-{
-"d": "2026-09-30",
-"t": "",
-"title": "PREP — เปิดกลุ่มสินค้า / use case / ช่องทางซื้อ",
-"cat": "prep"
-},
-{
-"d": "2026-09-30",
-"t": "",
-"title": "[ADS] Ad 15 + Ad 16 เริ่มรัน — Product Route + Try Before Scale",
-"cat": "ads"
-},
-{
-"d": "2026-09-30",
-"t": "",
-"title": "[Management] September E-commerce Review",
-"cat": "review"
-},
-{
-"d": "2026-09-30",
-"t": "10:00",
-"title": "[ADS] Ad 13 + Ad 14 เริ่มรัน — Wrong Fit Cost + House Brand Proof",
-"cat": "ads"
-},
-{
-"d": "2026-09-30",
-"t": "10:30",
-"title": "[HOUSE] โลโก้มีไว้ให้เชื่อ แต่ข้อมูลมีไว้ให้เลือกถูก",
-"cat": "house"
-},
-{
-"d": "2026-09-30",
-"t": "14:00",
-"title": "Marketing: Internal Newsletter",
-"cat": "team",
-"who": [
-"Bo",
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-10-01",
-"t": "",
-"title": "POST — คดีสเปกผิด: สินค้าดี แต่ใช้ผิดจุดงานก็ยังผิดได้",
-"cat": "content"
-},
-{
-"d": "2026-10-01",
-"t": "09:00",
-"title": "[Designer Deadline] OCT08 — Bag Price Decoder artwork",
-"cat": "deadline",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-01",
-"t": "10:30",
-"title": "[CORP] คดีสเปกผิด — ถูกกว่าแต่กลับแพงขึ้นได้อย่างไร",
-"cat": "content"
-},
-{
-"d": "2026-10-01",
-"t": "10:30",
-"title": "[PROOF] Certified Traffic Light: เขียวพูดได้ เหลืองเช็กก่อน แดงห้ามพูดเกิน",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-01",
-"t": "10:30",
-"title": "[LINE Broadcast] OCT01 — 30th Year Thank-you: LINE-only Code",
-"cat": "line",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-02",
-"t": "",
-"title": "POST — Product Fit ผิด → งานสะดุดตรงไหน",
-"cat": "content"
-},
-{
-"d": "2026-10-02",
-"t": "09:00",
-"title": "[Designer Deadline] OCT09 — 10.10 เซ็ตตามงาน artwork",
-"cat": "deadline",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-02",
-"t": "10:30",
-"title": "[B2C] ก่อนกดซื้อออนไลน์: เห็นคำว่า Certified ต้องเช็กอะไร",
-"cat": "content"
-},
-{
-"d": "2026-10-03",
-"t": "14:00",
-"title": "Marketing Monthly Meeting",
-"cat": "team",
-"who": [
-"Bo",
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-10-05",
-"t": "",
-"title": "PREP — ส่งคลิป creator + product sheet + 4 คำถาม use case",
-"cat": "prep"
-},
-{
-"d": "2026-10-05",
-"t": "",
-"title": "POST — ทำไมข้อมูลก่อน quote สำคัญกว่าที่คิด",
-"cat": "content"
-},
-{
-"d": "2026-10-05",
-"t": "10:30",
-"title": "[TEASER] เปิดแฟ้มคดีสเปกผิด: สินค้าไม่ผิด แต่งานที่ใช้ผิด",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-05",
-"t": "18:00",
-"title": "[WOON] 3 คำถามก่อน Quote",
-"cat": "ceo"
-},
-{
-"d": "2026-10-06",
-"t": "10:30",
-"title": "[LINE Broadcast] OCT06 — กินเจ Kitchen Switch",
-"cat": "line",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-06",
-"t": "10:30",
-"title": "[CEO] คดีสเปกผิด EP.1: ทำไมสินค้าที่ดูตรงสเปก ถึงใช้จริงแล้วไม่เวิร์ก",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-06",
-"t": "14:00",
-"title": "[REVIEW] Optimize Ad 13 + 14 รอบแรก",
-"cat": "ads"
-},
-{
-"d": "2026-10-07",
-"t": "",
-"title": "PREP — ใช้กับงานแบบไหนแล้วรู้สึกต่าง?",
-"cat": "prep"
-},
-{
-"d": "2026-10-07",
-"t": "10:30",
-"title": "[HOUSE] House Brand Use Case Map: รุ่นนี้เหมาะกับงานแบบไหน",
-"cat": "house",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-07",
-"t": "11:30",
-"title": "[10.10 | 1010A] FB/IG + Shopee — หยิบเซ็ตตามงาน",
-"cat": "ecom",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-07",
-"t": "19:00",
-"title": "[10.10 | 1010A] TikTok — หยิบเซ็ตตามงาน",
-"cat": "ecom",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-08",
-"t": "",
-"title": "POST — ทำไม Bags and Gloves ถึงใส่ชื่อของตัวเองบนสินค้า",
-"cat": "content"
-},
-{
-"d": "2026-10-08",
-"t": "",
-"title": "POST — Built From Real Work: สินค้าที่เกิดจากงานจริง",
-"cat": "content"
-},
-{
-"d": "2026-10-08",
-"t": "09:00",
-"title": "[Designer Deadline] OCT15 — Cut-ready Fit video + thumbnail",
-"cat": "deadline",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-08",
-"t": "10:30",
-"title": "[LAUNCH] House Brand Launch — Built From Real Work",
-"cat": "house"
-},
-{
-"d": "2026-10-08",
-"t": "10:30",
-"title": "[PROOF] 3 คำถามก่อน Quote: ใช้กับงานอะไร / ใช้บ่อยแค่ไหน / Risk คืออะไร",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-08",
-"t": "10:30",
-"title": "[LINE Broadcast] OCT08 — Bag Price Decoder: 100 กิโลได้กี่ใบ?",
-"cat": "line",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-09",
-"t": "",
-"title": "POST — เปิดกลุ่มสินค้า / use case / ช่องทางซื้อ",
-"cat": "content"
-},
-{
-"d": "2026-10-09",
-"t": "10:30",
-"title": "[B2C] Comment Case: คุณเคยซื้อของตรงสเปก แต่ใช้จริงไม่ตรงงานไหม?",
-"cat": "content",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-09",
-"t": "10:30",
-"title": "ย้อนหลัง [BG-20261009-HOLIDAY] ประกาศหยุดวันนวมินทรมหาราช — TH / EN",
-"cat": "team",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-09",
-"t": "10:30",
-"title": "[LINE Broadcast] 1010B — พรุ่งนี้ 10.10 + เริ่มกินเจ",
-"cat": "line",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-09",
-"t": "14:00",
-"title": "CEO branding Brief",
-"cat": "team",
-"who": [
-"Content Creator",
-"Bo",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-09",
-"t": "15:00",
-"title": "Marketing Operation System",
-"cat": "team",
-"who": [
-"Bo",
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-10-09",
-"t": "15:00",
-"title": "[ECOM] Product Fit Cards — HDPE / CPE / Hybrid / Apron",
-"cat": "ecom"
-},
-{
-"d": "2026-10-09",
-"t": "17:00",
-"title": "[10.10 | 1010B] FB/IG — พรุ่งนี้ 10.10 + เริ่มกินเจ",
-"cat": "ecom",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-10",
-"t": "10:00",
-"title": "[10.10 | 1010C] FB/IG — วันนี้วันเดียว",
-"cat": "ecom",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-10",
-"t": "12:00",
-"title": "[10.10 | 1010C] Shopee Feed — วันนี้วันเดียว",
-"cat": "ecom",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-10",
-"t": "18:00",
-"title": "[10.10 | 1010C] IG Story — Last Call",
-"cat": "ecom",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-10",
-"t": "21:00",
-"title": "[10.10 | 1010C] IG Story — อีก 3 ชั่วโมง",
-"cat": "ecom",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-12",
-"t": "",
-"title": "Bags & Gloves: Website Article (4)",
-"cat": "content"
-},
-{
-"d": "2026-10-12",
-"t": "",
-"title": "PREP — เห็นเขาใช้แล้ว ทีนี้มาดูว่าทำไมมันเป็นแบบนั้น",
-"cat": "prep"
-},
-{
-"d": "2026-10-12",
-"t": "10:30",
-"title": "[TEASER] ทดลองด้วยมือ: ลองครั้งเดียวไม่พอ ถ้าต้องใช้ทั้งวันล่ะ?",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-12",
-"t": "15:00",
-"title": "[ECOM] Marketplace Route — พร้อมส่งซื้อที่ไหน / Bulk คุยทางไหน",
-"cat": "ecom"
-},
-{
-"d": "2026-10-13",
-"t": "09:00",
-"title": "[Designer Deadline] OCT20 — Glove-change quiz + A4 poster",
-"cat": "deadline",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-13",
-"t": "10:30",
-"title": "ย้อนหลัง [BG-20261013-SPECIAL] วันนวมินทรมหาราช",
-"cat": "team",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-13",
-"t": "10:30",
-"title": "[CEO] 10-Change Test: ของที่ดูโอเคตอนลองครั้งแรก อาจไม่เวิร์กตอนใช้ซ้ำ",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-13",
-"t": "14:00",
-"title": "[REVIEW] Sales Follow-up — Lead จาก House Brand และ Ads",
-"cat": "review"
-},
-{
-"d": "2026-10-14",
-"t": "",
-"title": "PREP — เหมาะกับงานไหน และงานไหนไม่ควรใช้",
-"cat": "prep"
-},
-{
-"d": "2026-10-14",
-"t": "10:30",
-"title": "[HOUSE] House Brand Daily-use Test: สินค้าที่ใช้ซ้ำ ต้องเลือกยังไง",
-"cat": "house",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-14",
-"t": "15:30",
-"title": "Marketing Meeting",
-"cat": "team",
-"who": [
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-10-15",
-"t": "",
-"title": "POST — Creator ใช้จริงในงานเตรียมอาหาร / แพ็ก / ครัว / SME",
-"cat": "content"
-},
-{
-"d": "2026-10-15",
-"t": "09:00",
-"title": "[Designer Deadline] OCT22 — Reorder form artwork",
-"cat": "deadline",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-15",
-"t": "10:30",
-"title": "[LINE Broadcast] OCT15 — Cut-ready Fit: ปลายนิ้วเกิน หั่นไม่ถนัด?",
-"cat": "line",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-15",
-"t": "10:30",
-"title": "[PROOF] Rhythm Test: หยิบง่ายไหม ใส่ง่ายไหม เปลี่ยนบ่อยแล้วเสียเวลาไหม",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-15",
-"t": "14:00",
-"title": "[REVIEW] Optimize Ad 15 + 16",
-"cat": "ads"
-},
-{
-"d": "2026-10-16",
-"t": "",
-"title": "POST — ส่งคลิป creator + product sheet + 4 คำถาม use case",
-"cat": "content"
-},
-{
-"d": "2026-10-16",
-"t": "",
-"title": "PREP — ถามว่า “รุ่นไหนดีที่สุด” ควรตอบด้วย 5 คำถาม",
-"cat": "prep"
-},
-{
-"d": "2026-10-16",
-"t": "10:30",
-"title": "[B2C] ถามทีมหน้างาน: ของอะไรที่ใช้ครั้งแรกโอเค แต่ใช้ทั้งวันแล้วไม่เวิร์ก?",
-"cat": "content",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-16",
-"t": "18:00",
-"title": "[WOON ADD-ON | HB-1] House Brand พร้อมให้เลือก",
-"cat": "ceo",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-17",
-"t": "14:00",
-"title": "[REVIEW] Month 1 Review — PROVE THE CHOICE",
-"cat": "review"
-},
-{
-"d": "2026-10-18",
-"t": "09:00",
-"title": "Meta Ads check: ad sets A, B, C, D",
-"cat": "ads"
-},
-{
-"d": "2026-10-18",
-"t": "18:00",
-"title": "[CREATOR] Real-work Test #1 — ทดลองในงานจริง",
-"cat": "content"
-},
-{
-"d": "2026-10-19",
-"t": "",
-"title": "POST — ใช้กับงานแบบไหนแล้วรู้สึกต่าง?",
-"cat": "content"
-},
-{
-"d": "2026-10-19",
-"t": "10:30",
-"title": "[TEASER] พลาสติกหน้าเหมือน แต่นิสัยไม่เหมือน: เลือกผิด งานสะดุดได้",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-19",
-"t": "14:00",
-"title": "Team Updates",
-"cat": "team",
-"who": [
-"Bo",
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-10-20",
-"t": "",
-"title": "ออกบูธงาน FoodX HR Forum",
-"cat": "team",
-"who": [
-"Bo",
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-10-20",
-"t": "",
-"title": "PREP [BG-20261023-SPECIAL] วันปิยมหาราช",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-20",
-"t": "10:30",
-"title": "[LINE Broadcast] OCT20 — เกมเปลี่ยนถุงมือ + โปสเตอร์ฟรี",
-"cat": "line",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-20",
-"t": "10:30",
-"title": "[CEO] Material Matchmaker: ไม่ต้องจำชื่อพลาสติก แต่ต้องรู้ว่างานคุณต้องการนิสัยแบบไหน",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-21",
-"t": "10:30",
-"title": "[CORP] Material Guide — วัสดุต่างกันตรงไหนเมื่อใช้จริง",
-"cat": "content"
-},
-{
-"d": "2026-10-21",
-"t": "10:30",
-"title": "[HOUSE] House Brand Material Guide: เลือกวัสดุตามงาน ไม่ใช่ตามความคุ้นเคย",
-"cat": "house",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-22",
-"t": "",
-"title": "อบรมซ้อมอพยพหนีไฟและดับเพลิงประจำปี 2569",
-"cat": "team",
-"who": [
-"Bo",
-"K. Woon",
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-10-22",
-"t": "",
-"title": "POST — เห็นเขาใช้แล้ว ทีนี้มาดูว่าทำไมมันเป็นแบบนั้น",
-"cat": "content"
-},
-{
-"d": "2026-10-22",
-"t": "09:00",
-"title": "[Designer Deadline] OCT29 — Try-before-PO + FoodX artwork",
-"cat": "deadline",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-22",
-"t": "10:30",
-"title": "[PROOF] Plastic Feel Test: นุ่ม / กรอบ / ลื่น / จับถนัด ส่งผลกับงานยังไง",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-22",
-"t": "10:30",
-"title": "[LINE Broadcast] OCT22 — สั่งซ้ำทุกเดือน? ส่งครั้งเดียวจบ",
-"cat": "line",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-23",
-"t": "10:30",
-"title": "[PROOF] Save This: 4 จุดที่ควรถามก่อนเลือกวัสดุพลาสติก",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-23",
-"t": "10:30",
-"title": "POST [BG-20261023-SPECIAL] วันปิยมหาราช",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-23",
-"t": "18:00",
-"title": "[WOON ADD-ON | HB-3] เลือกง่ายขึ้น เพราะเราเลือกมาให้แล้ว",
-"cat": "ceo",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-24",
-"t": "10:30",
-"title": "[CORP] Under Microscope — เห็นเขาใช้แล้ว มาดูว่าทำไม",
-"cat": "content"
-},
-{
-"d": "2026-10-26",
-"t": "",
-"title": "PREP — From One Product to Your Whole Process",
-"cat": "prep"
-},
-{
-"d": "2026-10-26",
-"t": "10:00",
-"title": "[DESIGN DUE] NOV02 — ปฏิทินสั่งของปลายปี: สั่งวันไหน ของถึงทัน?",
-"cat": "deadline",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-26",
-"t": "10:30",
-"title": "[TEASER] B2C Week: ถ้าไม่ได้เป็นโรงงานใหญ่ ยังซื้อ Bags and Gloves ได้ไหม",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-26",
-"t": "14:00",
-"title": "Marketing Update (again)",
-"cat": "team",
-"who": [
-"Bo",
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-10-26",
-"t": "16:00",
-"title": "Internal Newsletter รวบรวมข้อมูล",
-"cat": "team",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-27",
-"t": "",
-"title": "POST — เหมาะกับงานไหน และงานไหนไม่ควรใช้",
-"cat": "content"
-},
-{
-"d": "2026-10-27",
-"t": "10:30",
-"title": "[CEO] วุ้นมาบอก: ลูกค้าทั่วไปก็เริ่มจากสินค้าพร้อมใช้ได้",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-27",
-"t": "14:00",
-"title": "[REVIEW] Optimize Ad 17 + 18",
-"cat": "ads"
-},
-{
-"d": "2026-10-28",
-"t": "",
-"title": "PREP — Bakery / Central Kitchen / Food Packing setup",
-"cat": "prep"
-},
-{
-"d": "2026-10-28",
-"t": "10:00",
-"title": "[DESIGN DUE] NOV04 — ซองไปรษณีย์ติดโลโก้ ทันปีใหม่ไหม? + เลือกเนื้อฟิล์ม",
-"cat": "deadline",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-28",
-"t": "10:30",
-"title": "[HOUSE] ซื้อออนไลน์ได้แล้ว: House Brand สำหรับร้านอาหาร คาเฟ่ SME และผู้ใช้ประจำ",
-"cat": "house",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-29",
-"t": "",
-"title": "POST — ถามว่า “รุ่นไหนดีที่สุด” ควรตอบด้วย 5 คำถาม",
-"cat": "content"
-},
-{
-"d": "2026-10-29",
-"t": "",
-"title": "PREP — ถ้าพี่เดินเข้า process นี้ พี่จะดูจุดไหนก่อน",
-"cat": "prep"
-},
-{
-"d": "2026-10-29",
-"t": "10:00",
-"title": "[DESIGN DUE] NOV05 — เอกสารเปิดผู้ขาย + QA: ขอครั้งเดียวครบชุด",
-"cat": "deadline",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-29",
-"t": "10:30",
-"title": "[LINE Broadcast] OCT29 — ลองก่อนออก PO + FoodX Priority Slot",
-"cat": "line",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-29",
-"t": "10:30",
-"title": "[LINE] “รุ่นไหนดีที่สุด?” — ตอบด้วย 5 คำถาม",
-"cat": "line"
-},
-{
-"d": "2026-10-29",
-"t": "10:30",
-"title": "[PROOF] เริ่มจากลองใช้ ก่อนขยับไปสั่งเยอะหรือทำ OEM",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-30",
-"t": "",
-"title": "PREP — Bring Your Process to Bags and Gloves",
-"cat": "prep"
-},
-{
-"d": "2026-10-30",
-"t": "10:30",
-"title": "[B2C] พิมพ์ “ช่องทางสั่งซื้อ” ถ้าอยากได้ลิงก์ Shopee / Lazada / Makro PRO / LINE",
-"cat": "ecom",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-30",
-"t": "18:00",
-"title": "[WOON ADD-ON | OEM-1] เริ่ม OEM จาก sample / สเปก / ไอเดีย",
-"cat": "ceo",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-10-31",
-"t": "14:00",
-"title": "Marketing: Internal Newsletter",
-"cat": "team",
-"who": [
-"Bo",
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-11-02",
-"t": "",
-"title": "[ADS] Ad 17 + Ad 18 เริ่มรัน — Creator Proof + Product by Task",
-"cat": "ads"
-},
-{
-"d": "2026-11-02",
-"t": "",
-"title": "PREP — ก่อนมางาน ส่ง 5 fields",
-"cat": "prep"
-},
-{
-"d": "2026-11-02",
-"t": "10:30",
-"title": "[LINE Broadcast] NOV02 — ปฏิทินสั่งของปลายปี: สั่งวันไหน ของถึงทัน?",
-"cat": "line",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-02",
-"t": "10:30",
-"title": "[TEASER] Supplier Stress Test: ถ้าเกิดปัญหา ใครช่วยคุณแก้?",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-03",
-"t": "",
-"title": "POST — From One Product to Your Whole Process",
-"cat": "content"
-},
-{
-"d": "2026-11-03",
-"t": "",
-"title": "PREP — Process Fit card + product setup sheet",
-"cat": "prep"
-},
-{
-"d": "2026-11-03",
-"t": "10:00",
-"title": "[DESIGN DUE] NOV10 — 11.11 เลือกสีถุงมือให้ตรงงาน: ใส / ฟ้า / ดำ",
-"cat": "deadline",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-03",
-"t": "10:30",
-"title": "[CORP] From One Product to Your Whole Process",
-"cat": "content"
-},
-{
-"d": "2026-11-03",
-"t": "10:30",
-"title": "[CEO] After-Sale Test: Supplier ที่ดี วัดกันตอนลูกค้ามีปัญหา",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-03",
-"t": "14:00",
-"title": "Marketing Monthly Meeting",
-"cat": "team",
-"who": [
-"Bo",
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-11-04",
-"t": "10:30",
-"title": "[LINE Broadcast] NOV04 — ซองไปรษณีย์ติดโลโก้ ทันปีใหม่ไหม? + เลือกเนื้อฟิล์ม",
-"cat": "line",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-04",
-"t": "10:30",
-"title": "[HOUSE] Ready-to-Use, Ready-to-Choose: House Brand ที่ซื้อได้ง่าย และเลือกได้ถูกงาน",
-"cat": "house",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-05",
-"t": "",
-"title": "POST — Bakery / Central Kitchen / Food Packing setup",
-"cat": "content"
-},
-{
-"d": "2026-11-05",
-"t": "10:00",
-"title": "CEO Branding Filmimg",
-"cat": "team",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-05",
-"t": "10:00",
-"title": "[CORP] Industry Setup — Bakery / Central Kitchen / Food Packing",
-"cat": "content"
-},
-{
-"d": "2026-11-05",
-"t": "10:00",
-"title": "[DESIGN DUE] NOV12 — ใช้ไนไตรล์ทุกจุดอยู่ไหม? ตารางเลือกถุงมือ",
-"cat": "deadline",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-05",
-"t": "10:30",
-"title": "[PROOF] Claim Receipt: คำไหนพูดกับลูกค้า ต้องมีหลักฐานตามหลัง",
-"cat": "ceo"
-},
-{
-"d": "2026-11-05",
-"t": "10:30",
-"title": "[LINE Broadcast] NOV05 — เอกสารเปิดผู้ขาย + QA: ขอครั้งเดียวครบชุด",
-"cat": "line",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-05",
-"t": "18:00",
-"title": "[WOON ADD-ON | HB-2] ทำไมวุ้นกล้าติดชื่อ Bags and Gloves",
-"cat": "ceo",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-06",
-"t": "",
-"title": "POST — ถ้าพี่เดินเข้า process นี้ พี่จะดูจุดไหนก่อน",
-"cat": "content"
-},
-{
-"d": "2026-11-06",
-"t": "10:30",
-"title": "[PROOF] Supplier Red Flag Check: 5 สัญญาณที่ต้องถามก่อนสั่งเยอะ",
-"cat": "ceo"
-},
-{
-"d": "2026-11-06",
-"t": "18:00",
-"title": "[WOON] Process Walkthrough — ถ้าพี่เดินเข้า process นี้ พี่จะดูอะไร",
-"cat": "ceo"
-},
-{
-"d": "2026-11-09",
-"t": "10:00",
-"title": "[DESIGN DUE] NOV16 — FoodX 18–19 พ.ย.: นัดคุย 15 นาที + ชุดตัวอย่างติดป้าย",
-"cat": "deadline",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-09",
-"t": "10:30",
-"title": "[TEASER] ใช้ได้ ≠ ใช้ดี: ของที่ไม่มีใครบ่น อาจกำลังทำให้งานช้าลง",
-"cat": "ceo"
-},
-{
-"d": "2026-11-10",
-"t": "",
-"title": "[ADS] Ad 19 + Ad 20 เริ่มรัน — Bring Your Process + Book Consultation",
-"cat": "ads"
-},
-{
-"d": "2026-11-10",
-"t": "",
-"title": "POST — Bring Your Process to Bags and Gloves",
-"cat": "content"
-},
-{
-"d": "2026-11-10",
-"t": "10:30",
-"title": "[EVENT] FoodX Invite — Bring Your Process to Bags and Gloves",
-"cat": "team"
-},
-{
-"d": "2026-11-10",
-"t": "10:30",
-"title": "[CEO] วุ้นมาบอก: สินค้าไม่มี complaint แต่อาจยังไม่ fit กับ workflow",
-"cat": "ceo"
-},
-{
-"d": "2026-11-10",
-"t": "10:30",
-"title": "[LINE Broadcast] NOV10 — 11.11 เลือกสีถุงมือให้ตรงงาน: ใส / ฟ้า / ดำ",
-"cat": "line",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-11",
-"t": "10:30",
-"title": "[HOUSE] House Brand Repeat-use Proof: ใช้ซ้ำง่าย สั่งซ้ำง่าย จำสเปกง่าย",
-"cat": "house",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-12",
-"t": "",
-"title": "POST — ก่อนมางาน ส่ง 5 fields",
-"cat": "content"
-},
-{
-"d": "2026-11-12",
-"t": "10:30",
-"title": "[LINE] FoodX 5-field Lead — ส่งข้อมูลก่อนมางาน",
-"cat": "line"
-},
-{
-"d": "2026-11-12",
-"t": "10:30",
-"title": "[PROOF] Friction Check: ใช้ได้แต่ไม่สะดวก ถือว่าเวิร์กจริงไหม?",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-12",
-"t": "10:30",
-"title": "[LINE Broadcast] NOV12 — ใช้ไนไตรล์ทุกจุดอยู่ไหม? ตารางเลือกถุงมือ",
-"cat": "line",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-13",
-"t": "",
-"title": "POST — Process Fit card + product setup sheet",
-"cat": "content"
-},
-{
-"d": "2026-11-13",
-"t": "10:30",
-"title": "[B2C] คุณเคยเจอของที่ไม่มีใครบ่น แต่พอเปลี่ยนแล้วงานดีขึ้นไหม?",
-"cat": "content",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-13",
-"t": "18:00",
-"title": "[WOON ADD-ON | OEM-2] Custom ไม่ต้องเริ่มจากศูนย์",
-"cat": "ceo",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-14",
-"t": "14:00",
-"title": "[REVIEW] Booth Script + Process Fit Card Ready",
-"cat": "review"
-},
-{
-"d": "2026-11-16",
-"t": "",
-"title": "PREP — วันนี้ลูกค้าโรงงานถามอะไรเยอะที่สุด?",
-"cat": "prep"
-},
-{
-"d": "2026-11-16",
-"t": "",
-"title": "PREP — ส่ง recap + product recommendation หลังคุยที่ booth",
-"cat": "prep"
-},
-{
-"d": "2026-11-16",
-"t": "10:00",
-"title": "[DESIGN DUE] NOV23 — ลอยกระทง: ถุง BIO แปลว่าอะไรกันแน่?",
-"cat": "deadline",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-16",
-"t": "10:30",
-"title": "[TEASER] Documentation Week: เอกสารสินค้าไม่ใช่ของแนบ แต่ช่วยตัดสินใจซื้อ",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-16",
-"t": "10:30",
-"title": "[LINE Broadcast] NOV16 — FoodX 18–19 พ.ย.: นัดคุย 15 นาที + ชุดตัวอย่างติดป้าย",
-"cat": "line",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-17",
-"t": "",
-"title": "PREP — คำถามที่ Khun Woon ได้ยินซ้ำที่สุดวันนี้",
-"cat": "prep"
-},
-{
-"d": "2026-11-17",
-"t": "",
-"title": "POST — วันนี้ลูกค้าโรงงานถามอะไรเยอะที่สุด?",
-"cat": "content"
-},
-{
-"d": "2026-11-17",
-"t": "10:30",
-"title": "[CEO] Buyer’s Backup: เอกสารที่ดี ช่วยให้คนซื้ออธิบายต่อได้",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-17",
-"t": "14:00",
-"title": "[REVIEW] Pre-event Review + Optimize Ad 19 + 20",
-"cat": "review"
-},
-{
-"d": "2026-11-18",
-"t": "",
-"title": "งาน FoodEx -  QSNCC",
-"cat": "team",
-"who": [
-"Bo",
-"K. Woon",
-"Natthanicha",
-"Prateap"
-],
-"end": "2026-11-19"
-},
-{
-"d": "2026-11-18",
-"t": "",
-"title": "POST — คำถามที่ Khun Woon ได้ยินซ้ำที่สุดวันนี้",
-"cat": "content"
-},
-{
-"d": "2026-11-18",
-"t": "",
-"title": "[ADS] Ad 21 + Ad 22 เริ่มรัน — You Asked at FoodX + Event Lead → Quote",
-"cat": "ads"
-},
-{
-"d": "2026-11-18",
-"t": "",
-"title": "[EVENT] FoodX Live — Day 1",
-"cat": "team"
-},
-{
-"d": "2026-11-18",
-"t": "10:30",
-"title": "[HOUSE] ไม่ต้องเดา Sheet: ดู 5 จุดก่อนเลือก House Brand ให้ตรงงาน",
-"cat": "house",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-19",
-"t": "",
-"title": "[EVENT] FoodX Live — Day 2",
-"cat": "team"
-},
-{
-"d": "2026-11-19",
-"t": "",
-"title": "PREP — ลูกค้าถาม X → Bags and Gloves ทำ Y",
-"cat": "prep"
-},
-{
-"d": "2026-11-19",
-"t": "",
-"title": "POST — ส่ง recap + product recommendation หลังคุยที่ booth",
-"cat": "content"
-},
-{
-"d": "2026-11-19",
-"t": "10:00",
-"title": "[DESIGN DUE] NOV26 — ขอบคุณลูกค้าประจำ: รอบส่งสุดท้ายก่อนปีใหม่ + แผน 2027",
-"cat": "deadline",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-19",
-"t": "10:30",
-"title": "[PROOF] ก่อนสั่งซ้ำ ควรดูอะไรนอกจากของใกล้หมด",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-19",
-"t": "18:30",
-"title": "[REVIEW] FoodX Lead Capture + Same-day Recap",
-"cat": "review"
-},
-{
-"d": "2026-11-20",
-"t": "",
-"title": "PREP — First 6-Week Learning หลัง House Brand launch",
-"cat": "prep"
-},
-{
-"d": "2026-11-20",
-"t": "10:30",
-"title": "[CORP] Top Questions from FoodX",
-"cat": "content"
-},
-{
-"d": "2026-11-20",
-"t": "10:30",
-"title": "[B2C] DM คำว่า “เลือกถูกงาน”: รับ Checklist ก่อนซื้อสินค้าพร้อมใช้",
-"cat": "content",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-20",
-"t": "18:00",
-"title": "[WOON ADD-ON | OEM-3] มากกว่าสินค้าที่มีชื่อคุณเอง",
-"cat": "ceo",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-23",
-"t": "",
-"title": "PREP — คำถามจาก FoodX ที่จะกลายเป็น content / sales asset ถัดไป",
-"cat": "prep"
-},
-{
-"d": "2026-11-23",
-"t": "10:30",
-"title": "[LINE Broadcast] NOV23 — ลอยกระทง: ถุง BIO แปลว่าอะไรกันแน่?",
-"cat": "line",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-23",
-"t": "10:30",
-"title": "[LINE] Sample / Quote Follow-up หลัง FoodX",
-"cat": "line"
-},
-{
-"d": "2026-11-23",
-"t": "10:30",
-"title": "[RECAP] 3-Month Learning: หลัง House Brand Launch เราไม่ได้ดูแค่ยอดขาย",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-24",
-"t": "",
-"title": "POST — ลูกค้าถาม X → Bags and Gloves ทำ Y",
-"cat": "content"
-},
-{
-"d": "2026-11-24",
-"t": "",
-"title": "[PREP][CORP] เติมของปลายปี…แต่จุดงานเปลี่ยนหรือยัง?",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-24",
-"t": "",
-"title": "PREP [BG-20261201-CEO] [DEC01] POV ออเดอร์เข้า แต่ของบอกขอลา (Proposed)",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-24",
-"t": "10:30",
-"title": "[CEO] Woon Explains: House Brand 3 เดือนแรก เราเรียนรู้อะไร",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-25",
-"t": "10:30",
-"title": "[CORP] Proof Pack — เอกสารอะไรช่วย Procurement / QA ตัดสินใจ",
-"cat": "content"
-},
-{
-"d": "2026-11-25",
-"t": "10:30",
-"title": "[HOUSE] จาก Product สู่ Protection Efficient System: สินค้า 1 ชิ้นเชื่อมกับทั้งระบบยังไง",
-"cat": "house",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-25",
-"t": "14:00",
-"title": "[REVIEW] Optimize Ad 21 + 22",
-"cat": "ads"
-},
-{
-"d": "2026-11-25",
-"t": "14:00",
-"title": "Marketing: Internal Newsletter",
-"cat": "team",
-"who": [
-"Bo",
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-11-25",
-"t": "16:00",
-"title": "Internal Newsletter รวบรวมข้อมูล",
-"cat": "team",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-26",
-"t": "",
-"title": "PREP [BG-20261203-CEO] [DEC02] เกม 100 เท่ากัน ทำไมไม่เท่ากัน (Proposed)",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-26",
-"t": "",
-"title": "POST — First 6-Week Learning หลัง House Brand launch",
-"cat": "content"
-},
-{
-"d": "2026-11-26",
-"t": "",
-"title": "[PREP][CORP] ก่อนตอบแชตคุณ…ทีมเราไปถามใคร?",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-26",
-"t": "10:30",
-"title": "[PROOF] Sales-use Recap: คอนเทนต์ไหนช่วยตอบคำถามลูกค้าได้ดีที่สุด",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-26",
-"t": "10:30",
-"title": "[LINE Broadcast] NOV26 — ขอบคุณลูกค้าประจำ: รอบส่งสุดท้ายก่อนปีใหม่ + แผน 2027",
-"cat": "line",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-26",
-"t": "18:00",
-"title": "[WOON] House Brand Learning — หลังใช้งานจริงเราเรียนรู้อะไร",
-"cat": "ceo"
-},
-{
-"d": "2026-11-27",
-"t": "",
-"title": "[PREP][CORP] ราคาดูใกล้กัน…แต่หน่วยตรงกันหรือยัง?",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-27",
-"t": "",
-"title": "PREP [BG-20261204-CEO] [DEC03] จับผิดแชต สั่งเหมือนเดิมจริงไหม (Proposed)",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-27",
-"t": "10:30",
-"title": "[RECAP] Second Order Test: ออเดอร์แรกคือการลอง ออเดอร์ที่สองคือความเชื่อใจ",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-30",
-"t": "",
-"title": "Schedule the content for Dec",
-"cat": "team"
-},
-{
-"d": "2026-11-30",
-"t": "",
-"title": "POST — คำถามจาก FoodX ที่จะกลายเป็น content / sales asset ถัดไป",
-"cat": "content"
-},
-{
-"d": "2026-11-30",
-"t": "",
-"title": "PREP [BG-20261202-HOLIDAY] ประกาศหยุด 5 ธันวาคม — TH / EN",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-30",
-"t": "10:30",
-"title": "[RECAP] December Reorder Roadmap: ทำให้ลูกค้ากลับมาซื้อง่ายขึ้น",
-"cat": "ceo",
-"who": [
-"K. Woon",
-"Natthanicha"
-]
-},
-{
-"d": "2026-11-30",
-"t": "14:00",
-"title": "[REVIEW] FAQ → December Pipeline",
-"cat": "review"
-},
-{
-"d": "2026-12-01",
-"t": "",
-"title": "[PREP][CORP] เลือกรุ่นเดียว…แต่คนละทีมมองคนละมุม",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-01",
-"t": "",
-"title": "[ADS] Ad 23 + Ad 24 เริ่มรัน — Usage Planning + Ready/Bulk/OEM",
-"cat": "ads"
-},
-{
-"d": "2026-12-01",
-"t": "",
-"title": "PREP [BG-20261208-CEO] [DEC04] ก่อนกดโปรปลายปี ตอบเกมนี้ก่อน (Proposed)",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-01",
-"t": "10:30",
-"title": "[LINE] Ready / Bulk / OEM Tool — เลือก route สำหรับปลายปี",
-"cat": "line"
-},
-{
-"d": "2026-12-01",
-"t": "11:30",
-"title": "[CORP] [Value] เติมของปลายปี…แต่จุดงานเปลี่ยนหรือยัง?",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-01",
-"t": "15:00",
-"title": "[ECOM] Year-end Purchase Route",
-"cat": "ecom"
-},
-{
-"d": "2026-12-01",
-"t": "18:00",
-"title": "POST [BG-20261201-CEO] [DEC01] POV ออเดอร์เข้า แต่ของบอกขอลา (Proposed)",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-02",
-"t": "",
-"title": "PREP [BG-20261205-SPECIAL] รัชกาลที่ 9 / วันชาติ / วันพ่อแห่งชาติ",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-02",
-"t": "10:30",
-"title": "POST [BG-20261202-HOLIDAY] ประกาศหยุด 5 ธันวาคม — TH / EN",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-03",
-"t": "",
-"title": "[PREP][CORP] Proof Pack: ขอไฟล์ให้ตรงกับเรื่องที่ต้องตัดสินใจ",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-03",
-"t": "10:30",
-"title": "[CORP] [Relationship] ก่อนตอบแชตคุณ…ทีมเราไปถามใคร?",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-03",
-"t": "14:00",
-"title": "Marketing Monthly Meeting",
-"cat": "team",
-"who": [
-"Bo",
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-12-03",
-"t": "18:00",
-"title": "POST [BG-20261203-CEO] [DEC02] เกม 100 เท่ากัน ทำไมไม่เท่ากัน (Proposed)",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-04",
-"t": "",
-"title": "PREP [BG-20261211-CEO] [DEC05] เปิดกล่องแบบนักสืบ จับผิดให้ทัน (Proposed)",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-04",
-"t": "10:30",
-"title": "[CORP] [How-to] ราคาดูใกล้กัน…แต่หน่วยตรงกันหรือยัง?",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-04",
-"t": "18:00",
-"title": "POST [BG-20261204-CEO] [DEC03] จับผิดแชต สั่งเหมือนเดิมจริงไหม (Proposed)",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-05",
-"t": "10:30",
-"title": "POST [BG-20261205-SPECIAL] รัชกาลที่ 9 / วันชาติ / วันพ่อแห่งชาติ",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-07",
-"t": "",
-"title": "PREP [BG-20261210-SPECIAL] วันรัฐธรรมนูญ",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-07",
-"t": "10:30",
-"title": "[LINE] Usage Planner — ใช้ต่อเดือนเท่าไร ควรวาง stock อย่างไร",
-"cat": "line"
-},
-{
-"d": "2026-12-08",
-"t": "",
-"title": "PREP [BG-20261215-CEO] [DEC06] POV คนใหม่วันแรก กับแพ็กที่หน้าตาคล้ายกัน (Proposed)",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-08",
-"t": "",
-"title": "[PREP][CORP] คนใหม่ถามได้! ทีมอยากบอกอะไรในวันแรก?",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-08",
-"t": "10:30",
-"title": "[CORP] [Value] เลือกรุ่นเดียว…แต่คนละทีมมองคนละมุม",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-08",
-"t": "14:00",
-"title": "[REVIEW] Optimize Ad 23 + 24",
-"cat": "ads"
-},
-{
-"d": "2026-12-08",
-"t": "18:00",
-"title": "POST [BG-20261208-CEO] [DEC04] ก่อนกดโปรปลายปี ตอบเกมนี้ก่อน (Proposed)",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-09",
-"t": "",
-"title": "[PREP][CORP] การ์ด 1 จุดงาน คนใหม่ก็เริ่มถามถูกจุด",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-09",
-"t": "",
-"title": "PREP [BG-20261217-CEO] [DEC07] Apron Runway ไม่ได้ลองแค่ท่ายืน (Proposed)",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-10",
-"t": "10:30",
-"title": "[CORP] Proof Pack / Docs — ขอเอกสารให้ตรงกับ decision ที่ต้องใช้",
-"cat": "content"
-},
-{
-"d": "2026-12-10",
-"t": "10:30",
-"title": "POST [BG-20261210-SPECIAL] วันรัฐธรรมนูญ",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-11",
-"t": "",
-"title": "[PREP][CORP] ผ้ากันเปื้อนท่ายืนดูได้…แล้วตอนทำงานล่ะ?",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-11",
-"t": "",
-"title": "PREP [BG-20261218-CEO] [DEC08] จัดห้องรับปีใหม่ ถุงนี้ใส่ได้ไหม (Proposed)",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-11",
-"t": "18:00",
-"title": "POST [BG-20261211-CEO] [DEC05] เปิดกล่องแบบนักสืบ จับผิดให้ทัน (Proposed)",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-14",
-"t": "",
-"title": "[PREP][CORP] ดูเหมือนใส่ได้…วัดปากถุงก่อนลองจริง",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-14",
-"t": "",
-"title": "PREP [BG-20261221-CEO] [DEC09] Final_final_ล่าสุดจริงๆ ใช้ไฟล์ไหนคะ (Proposed)",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-14",
-"t": "10:00",
-"title": "[ADS] 2027 Demand Planning — ปีหน้าใช้ประมาณเท่าไร?",
-"cat": "ads"
-},
-{
-"d": "2026-12-15",
-"t": "",
-"title": "[PREP][CORP] FINAL จริงอยู่ไหน? ทำหน้าสรุปให้ทีมเปิดตรงกัน",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-15",
-"t": "10:30",
-"title": "[CORP] [Relationship] คนใหม่ถามได้! ทีมอยากบอกอะไรในวันแรก?",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-15",
-"t": "14:00",
-"title": "Marketing: Internal Newsletter",
-"cat": "team",
-"who": [
-"Bo",
-"Natthanicha",
-"Prateap"
-]
-},
-{
-"d": "2026-12-15",
-"t": "18:00",
-"title": "POST [BG-20261215-CEO] [DEC06] POV คนใหม่วันแรก กับแพ็กที่หน้าตาคล้ายกัน (Proposed)",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-16",
-"t": "",
-"title": "PREP [BG-20261223-CEO] [DEC10] วุ้นรับบททีมแพ็ก ก่อนปาร์ตี้เริ่ม (Proposed)",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-16",
-"t": "10:30",
-"title": "[CORP] [How-to] การ์ด 1 จุดงาน คนใหม่ก็เริ่มถามถูกจุด",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-17",
-"t": "",
-"title": "[PREP][CORP] คำถามเล็ก ๆ ที่ทีมอยากขอบคุณ",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-17",
-"t": "14:00",
-"title": "[REVIEW] 3-Month Management Review — Prove → Work → Procurement",
-"cat": "review"
-},
-{
-"d": "2026-12-17",
-"t": "18:00",
-"title": "POST [BG-20261217-CEO] [DEC07] Apron Runway ไม่ได้ลองแค่ท่ายืน (Proposed)",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-18",
-"t": "",
-"title": "PREP [BG-20261223-HOLIDAY] ประกาศหยุดช่วงปีใหม่ — TH / EN",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-18",
-"t": "10:30",
-"title": "[CORP] [Proof] ผ้ากันเปื้อนท่ายืนดูได้…แล้วตอนทำงานล่ะ?",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-18",
-"t": "18:00",
-"title": "POST [BG-20261218-CEO] [DEC08] จัดห้องรับปีใหม่ ถุงนี้ใส่ได้ไหม (Proposed)",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-21",
-"t": "",
-"title": "PREP [BG-20261228-CEO] [DEC11] เกมนักสืบก่อนทิ้งแพ็ก เบาะแสอยู่ไหน (Proposed)",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-21",
-"t": "10:30",
-"title": "[CORP] [Proof] ดูเหมือนใส่ได้…วัดปากถุงก่อนลองจริง",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-21",
-"t": "18:00",
-"title": "POST [BG-20261221-CEO] [DEC09] Final_final_ล่าสุดจริงๆ ใช้ไฟล์ไหนคะ (Proposed)",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-22",
-"t": "",
-"title": "[PREP][CORP] ปีหน้าไม่ต้องแก้ทุกอย่าง เริ่มจาก 1 จุดที่ติดจริง",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-22",
-"t": "10:30",
-"title": "[CORP] [How-to] FINAL จริงอยู่ไหน? ทำหน้าสรุปให้ทีมเปิดตรงกัน",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-23",
-"t": "",
-"title": "PREP [BG-20261230-CEO] [DEC12] ปี 2027 ขอเลิกพูดว่า เดี๋ยวค่อยเช็ก (Proposed)",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-23",
-"t": "10:30",
-"title": "POST [BG-20261223-HOLIDAY] ประกาศหยุดช่วงปีใหม่ — TH / EN",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-23",
-"t": "18:00",
-"title": "POST [BG-20261223-CEO] [DEC10] วุ้นรับบททีมแพ็ก ก่อนปาร์ตี้เริ่ม (Proposed)",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-24",
-"t": "10:30",
-"title": "[CORP] [Relationship] คำถามเล็ก ๆ ที่ทีมอยากขอบคุณ",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-28",
-"t": "",
-"title": "PREP [BG-20261231-SPECIAL] ส่งท้ายปีเก่า ต้อนรับปีใหม่ 2570",
-"cat": "prep",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-28",
-"t": "18:00",
-"title": "POST [BG-20261228-CEO] [DEC11] เกมนักสืบก่อนทิ้งแพ็ก เบาะแสอยู่ไหน (Proposed)",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-29",
-"t": "10:30",
-"title": "[CORP] [Value] ปีหน้าไม่ต้องแก้ทุกอย่าง เริ่มจาก 1 จุดที่ติดจริง",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-30",
-"t": "16:00",
-"title": "Internal Newsletter รวบรวมข้อมูล",
-"cat": "team",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-30",
-"t": "18:00",
-"title": "POST [BG-20261230-CEO] [DEC12] ปี 2027 ขอเลิกพูดว่า เดี๋ยวค่อยเช็ก (Proposed)",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-},
-{
-"d": "2026-12-31",
-"t": "10:30",
-"title": "POST [BG-20261231-SPECIAL] ส่งท้ายปีเก่า ต้อนรับปีใหม่ 2570",
-"cat": "content",
-"who": [
-"Natthanicha"
-]
-}
-],
-"tasks": [
-{
-"id": "BG-20260921-01",
-"project": "ceo-lens",
-"title": "[TEASER] WOON’S LENS ใหม่: เราจะไม่พูดว่าสินค้าดี ถ้าอธิบายไม่ได้ว่าดียังไง",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-18",
-"publish": "2026-09-21",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20260922-01",
-"project": "house-brand",
-"title": "[LINE] SEP22: House Brand Audition: ก่อนสินค้าจะได้ชื่อ Bags and Gloves ต้องผ่านด่านอะไร",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-19",
-"publish": "2026-09-22",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20260922-02",
-"project": "content",
-"title": "POST — Customer said → Bags and Gloves built",
-"assignee": "creator",
-"status": "todo",
-"due": "2026-09-15",
-"publish": "2026-09-22",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20260922-03",
-"project": "house-brand",
-"title": "[CEO] House Brand Audition: ก่อนสินค้าจะได้ชื่อ Bags and Gloves ต้องผ่านด่านอะไร",
-"assignee": "creator",
-"status": "todo",
-"due": "2026-09-19",
-"publish": "2026-09-22",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20260922-04",
-"project": "house-brand",
-"title": "[CORP] House Brand Audition — ก่อนใส่ชื่อ Bags and Gloves เราดูอะไร?",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-19",
-"publish": "2026-09-22",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20260923-01",
-"project": "house-brand",
-"title": "[HOUSE] House Brand Proof Board: สินค้าพร้อมใช้ ไม่ใช่สินค้าสุ่มเลือก",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-20",
-"publish": "2026-09-23",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20260924-01",
-"project": "ceo-lens",
-"title": "[PROOF] คดีเปิดตัว: ทำไมลูกค้าหลายคนคิดว่า Bags and Gloves ต้องสั่งผลิตเยอะเท่านั้น",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-21",
-"publish": "2026-09-24",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20260924-02",
-"project": "content",
-"title": "POST — สิ่งที่พูดได้ / ต้องรอ approve / ห้ามพูด",
-"assignee": "creator",
-"status": "todo",
-"due": "2026-09-16",
-"publish": "2026-09-24",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20260925-01",
-"project": "line-oa",
-"title": "[LINE] SEP25: Job-to-Product Match — เลือกจากงาน ไม่ใช่เลือกจากชื่อวัสดุ",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-22",
-"publish": "2026-09-25",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-SEP-007",
-"project": "line-oa",
-"title": "[LINE] Ready / Bulk / OEM Route — ต้องสั่งแบบไหน?",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-22",
-"publish": "2026-09-25",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20260925-03",
-"project": "content",
-"title": "POST — อยากทดลองสินค้าใหม่ ส่งลักษณะงานให้ทีมดู",
-"assignee": "creator",
-"status": "todo",
-"due": "2026-09-18",
-"publish": "2026-09-25",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20260925-04",
-"project": "content",
-"title": "[B2C] ไม่ต้องเริ่มจาก OEM ก็ซื้อ Bags and Gloves ได้",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-22",
-"publish": "2026-09-25",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20260928-01",
-"project": "ceo-lens",
-"title": "[TEASER] มีโลโก้มาตรฐาน ไม่ได้แปลว่าใช้ได้ทุกงาน",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-25",
-"publish": "2026-09-28",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-SEP-008",
-"project": "line-oa",
-"title": "[LINE] SEP29: Creator Real-work Test Vote: อยากให้ลองอะไรจริง?",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-26",
-"publish": "2026-09-29",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20260929-02",
-"project": "ceo-lens",
-"title": "Certificate Court: ขอค้านค่ะ ISO ไม่ได้แปลว่าสินค้าทุกตัวพูดได้เหมือนกัน",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-26",
-"publish": "2026-09-29",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20260929-03",
-"project": "content",
-"title": "[CREATOR] Vote งานทดลองจริง — อยากเห็น Creator ทดสอบอะไร?",
-"assignee": "creator",
-"status": "todo",
-"due": "2026-09-26",
-"publish": "2026-09-29",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20260930-01",
-"project": "house-brand",
-"title": "[HOUSE] โลโก้มีไว้ให้เชื่อ แต่ข้อมูลมีไว้ให้เลือกถูก",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-27",
-"publish": "2026-09-30",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261001-01",
-"project": "paid-ads",
-"title": "[ADS] Ad 13 + Ad 14 เริ่มรัน — Wrong Fit Cost + House Brand Proof",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-28",
-"publish": "2026-10-01",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261001-02",
-"project": "content",
-"title": "[CORP] คดีสเปกผิด — ถูกกว่าแต่กลับแพงขึ้นได้อย่างไร",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-28",
-"publish": "2026-10-01",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261001-03",
-"project": "content",
-"title": "POST — คดีสเปกผิด: สินค้าดี แต่ใช้ผิดจุดงานก็ยังผิดได้",
-"assignee": "creator",
-"status": "todo",
-"due": "2026-09-23",
-"publish": "2026-10-01",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261001-04",
-"project": "ceo-lens",
-"title": "[PROOF] Certified Traffic Light: เขียวพูดได้ เหลืองเช็กก่อน แดงห้ามพูดเกิน",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-28",
-"publish": "2026-10-01",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261002-01",
-"project": "content",
-"title": "[B2C] ก่อนกดซื้อออนไลน์: เห็นคำว่า Certified ต้องเช็กอะไร",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-29",
-"publish": "2026-10-02",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261002-02",
-"project": "content",
-"title": "POST — Product Fit ผิด → งานสะดุดตรงไหน",
-"assignee": "creator",
-"status": "todo",
-"due": "2026-09-24",
-"publish": "2026-10-02",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261005-01",
-"project": "ceo-lens",
-"title": "[TEASER] เปิดแฟ้มคดีสเปกผิด: สินค้าไม่ผิด แต่งานที่ใช้ผิด",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-02",
-"publish": "2026-10-05",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261005-02",
-"project": "ceo-lens",
-"title": "[WOON] 3 คำถามก่อน Quote",
-"assignee": "creator",
-"status": "todo",
-"due": "2026-10-02",
-"publish": "2026-10-05",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261005-03",
-"project": "content",
-"title": "POST — ทำไมข้อมูลก่อน quote สำคัญกว่าที่คิด",
-"assignee": "creator",
-"status": "todo",
-"due": "2026-09-25",
-"publish": "2026-10-05",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261006-01",
-"project": "ceo-lens",
-"title": "[CEO] คดีสเปกผิด EP.1: ทำไมสินค้าที่ดูตรงสเปก ถึงใช้จริงแล้วไม่เวิร์ก",
-"assignee": "creator",
-"status": "todo",
-"due": "2026-10-03",
-"publish": "2026-10-06",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261007-01",
-"project": "house-brand",
-"title": "[HOUSE] House Brand Use Case Map: รุ่นนี้เหมาะกับงานแบบไหน",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-04",
-"publish": "2026-10-07",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261008-01",
-"project": "content",
-"title": "POST — Built From Real Work: สินค้าที่เกิดจากงานจริง",
-"assignee": "creator",
-"status": "todo",
-"due": "2026-09-28",
-"publish": "2026-10-08",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261008-02",
-"project": "house-brand",
-"title": "[LAUNCH] House Brand Launch — Built From Real Work",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-05",
-"publish": "2026-10-08",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261008-03",
-"project": "ceo-lens",
-"title": "[PROOF] 3 คำถามก่อน Quote: ใช้กับงานอะไร / ใช้บ่อยแค่ไหน / Risk คืออะไร",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-05",
-"publish": "2026-10-08",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261009-01",
-"project": "paid-ads",
-"title": "[ADS] Ad 15 + Ad 16 เริ่มรัน — Product Route + Try Before Scale",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-06",
-"publish": "2026-10-09",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261009-02",
-"project": "content",
-"title": "[B2C] Comment Case: คุณเคยซื้อของตรงสเปก แต่ใช้จริงไม่ตรงงานไหม?",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-06",
-"publish": "2026-10-09",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261009-04",
-"project": "content",
-"title": "[ECOM] Product Fit Cards — HDPE / CPE / Hybrid / Apron",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-06",
-"publish": "2026-10-09",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261012-01",
-"project": "ceo-lens",
-"title": "[TEASER] ทดลองด้วยมือ: ลองครั้งเดียวไม่พอ ถ้าต้องใช้ทั้งวันล่ะ?",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-09",
-"publish": "2026-10-12",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261013-01",
-"project": "ceo-lens",
-"title": "[CEO] 10-Change Test: ของที่ดูโอเคตอนลองครั้งแรก อาจไม่เวิร์กตอนใช้ซ้ำ",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-10",
-"publish": "2026-10-13",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261014-01",
-"project": "house-brand",
-"title": "[HOUSE] House Brand Daily-use Test: สินค้าที่ใช้ซ้ำ ต้องเลือกยังไง",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-11",
-"publish": "2026-10-14",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261015-01",
-"project": "ceo-lens",
-"title": "[PROOF] Rhythm Test: หยิบง่ายไหม ใส่ง่ายไหม เปลี่ยนบ่อยแล้วเสียเวลาไหม",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-12",
-"publish": "2026-10-15",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261016-01",
-"project": "content",
-"title": "POST — ส่งคลิป creator + product sheet + 4 คำถาม use case",
-"assignee": "creator",
-"status": "todo",
-"due": "2026-10-05",
-"publish": "2026-10-16",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261016-02",
-"project": "content",
-"title": "[B2C] ถามทีมหน้างาน: ของอะไรที่ใช้ครั้งแรกโอเค แต่ใช้ทั้งวันแล้วไม่เวิร์ก?",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-13",
-"publish": "2026-10-16",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261018-01",
-"project": "content",
-"title": "[CREATOR] Real-work Test #1 — ทดลองในงานจริง",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-15",
-"publish": "2026-10-18",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261019-01",
-"project": "ceo-lens",
-"title": "[TEASER] พลาสติกหน้าเหมือน แต่นิสัยไม่เหมือน: เลือกผิด งานสะดุดได้",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-16",
-"publish": "2026-10-19",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261019-02",
-"project": "content",
-"title": "POST — ใช้กับงานแบบไหนแล้วรู้สึกต่าง?",
-"assignee": "creator",
-"status": "todo",
-"due": "2026-10-07",
-"publish": "2026-10-19",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261020-01",
-"project": "paid-ads",
-"title": "[ADS] Ad 17 + Ad 18 เริ่มรัน — Creator Proof + Product by Task",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-17",
-"publish": "2026-10-20",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261020-02",
-"project": "ceo-lens",
-"title": "[CEO] Material Matchmaker: ไม่ต้องจำชื่อพลาสติก แต่ต้องรู้ว่างานคุณต้องการนิสัยแบบไหน",
-"assignee": "creator",
-"status": "todo",
-"due": "2026-10-17",
-"publish": "2026-10-20",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261021-01",
-"project": "house-brand",
-"title": "[HOUSE] House Brand Material Guide: เลือกวัสดุตามงาน ไม่ใช่ตามความคุ้นเคย",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-18",
-"publish": "2026-10-21",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261021-02",
-"project": "content",
-"title": "[CORP] Material Guide — วัสดุต่างกันตรงไหนเมื่อใช้จริง",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-18",
-"publish": "2026-10-21",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261022-01",
-"project": "ceo-lens",
-"title": "[PROOF] Plastic Feel Test: นุ่ม / กรอบ / ลื่น / จับถนัด ส่งผลกับงานยังไง",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-19",
-"publish": "2026-10-22",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261023-01",
-"project": "ceo-lens",
-"title": "[PROOF] Save This: 4 จุดที่ควรถามก่อนเลือกวัสดุพลาสติก",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-20",
-"publish": "2026-10-23",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261024-01",
-"project": "content",
-"title": "[CORP] Under Microscope — เห็นเขาใช้แล้ว มาดูว่าทำไม",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-21",
-"publish": "2026-10-24",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261026-01",
-"project": "ceo-lens",
-"title": "[TEASER] B2C Week: ถ้าไม่ได้เป็นโรงงานใหญ่ ยังซื้อ Bags and Gloves ได้ไหม",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-23",
-"publish": "2026-10-26",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261027-01",
-"project": "ceo-lens",
-"title": "[CEO] วุ้นมาบอก: ลูกค้าทั่วไปก็เริ่มจากสินค้าพร้อมใช้ได้",
-"assignee": "creator",
-"status": "todo",
-"due": "2026-10-24",
-"publish": "2026-10-27",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261028-01",
-"project": "house-brand",
-"title": "[HOUSE] ซื้อออนไลน์ได้แล้ว: House Brand สำหรับร้านอาหาร คาเฟ่ SME และผู้ใช้ประจำ",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-25",
-"publish": "2026-10-28",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261029-01",
-"project": "line-oa",
-"title": "[LINE] “รุ่นไหนดีที่สุด?” — ตอบด้วย 5 คำถาม",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-16",
-"publish": "2026-10-29",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261029-02",
-"project": "ceo-lens",
-"title": "[PROOF] เริ่มจากลองใช้ ก่อนขยับไปสั่งเยอะหรือทำ OEM",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-26",
-"publish": "2026-10-29",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261030-01",
-"project": "line-oa",
-"title": "[B2C] พิมพ์ “ช่องทางสั่งซื้อ” ถ้าอยากได้ลิงก์ Shopee / Lazada / Makro PRO / LINE",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-27",
-"publish": "2026-10-30",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "HLB-SEP-05",
-"project": "content",
-"title": "YOUR WORK. YOUR COLOR. — Blue vs Black",
-"assignee": "prateap",
-"status": "done",
-"due": "2026-09-09",
-"publish": "2026-09-26",
-"priority": "Medium",
-"src": "Designer sheet: Approved"
-},
-{
-"id": "ANN30-D02",
-"project": "anniversary",
-"title": "People Behind the 30 Years Carousel",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-18",
-"publish": "2026-09-22",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "ANN30-D03",
-"project": "anniversary",
-"title": "30th Anniversary Sports Day Key Visual",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-21",
-"publish": "2026-09-25",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "ANN30-D04",
-"project": "anniversary",
-"title": "Official 30th Anniversary Hero Key Visual",
-"assignee": "prateap",
-"status": "done",
-"due": "2026-09-23",
-"publish": "2026-09-27",
-"priority": "Medium",
-"src": "Designer sheet: Approved"
-},
-{
-"id": "ANN30-D05",
-"project": "anniversary",
-"title": "The Next 30 Starts Now Closing Carousel",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-26",
-"publish": "2026-09-30",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261001-05",
-"project": "anniversary",
-"title": "[LINE] OCT01: 30th Year Thank-you — โค้ดเฉพาะเพื่อน LINE",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-24",
-"publish": "2026-10-01",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261006-02",
-"project": "line-oa",
-"title": "[LINE] OCT06: กินเจ Kitchen Switch — แยกเจ ต้องแยกถุงมือ",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-29",
-"publish": "2026-10-06",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261008-04",
-"project": "line-oa",
-"title": "[LINE] OCT08: Bag Price Decoder — 100 กิโลได้กี่ใบ?",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-01",
-"publish": "2026-10-08",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261009-05",
-"project": "d1010",
-"title": "[LINE] 1010B: พรุ่งนี้ 10.10 และเริ่มกินเจ — ครัวพร้อมหรือยัง?",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-07",
-"publish": "2026-10-09",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261015-02",
-"project": "line-oa",
-"title": "[LINE] OCT15: Cut-ready Fit — ปลายนิ้วเกิน หั่นไม่ถนัด?",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-08",
-"publish": "2026-10-15",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261020-03",
-"project": "line-oa",
-"title": "[LINE] OCT20: เกมจังหวะไหนต้องเปลี่ยนถุงมือ? + โปสเตอร์ฟรี",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-13",
-"publish": "2026-10-20",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261022-02",
-"project": "line-oa",
-"title": "[LINE] OCT22: สั่งซ้ำทุกเดือน? ส่งครั้งเดียวจบ",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-15",
-"publish": "2026-10-22",
-"priority": "Medium",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261029-03",
-"project": "line-oa",
-"title": "[LINE] OCT29: ลองก่อนออก PO + FoodX Priority Slot",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-22",
-"publish": "2026-10-29",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261007-02",
-"project": "d1010",
-"title": "[10.10] 1010A: หยิบเซ็ตตามงาน — ใส่ตะกร้ารอ",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-05",
-"publish": "2026-10-07",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20261010-01",
-"project": "d1010",
-"title": "[10.10] 1010C: วันนี้วันเดียว — 2 ทางซื้อ",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-10-08",
-"publish": "2026-10-10",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-},
-{
-"id": "BG-20260929-01",
-"project": "newsletter",
-"title": "September: Internal Newsletter",
-"assignee": "prateap",
-"status": "todo",
-"due": "2026-09-29",
-"publish": "2026-09-30",
-"priority": "High",
-"src": "Designer sheet: Briefed"
-}
-]
-};
 /* ================= END OF DATA ================= */
 
-let SHEET_TASKS = [...MANUAL_TASKS], DESIGN_TASKS = GENERATED.tasks;   // DESIGN_TASKS = saved snapshot until the live sheet loads
+let SHEET_TASKS = [], DESIGN_TASKS = [];   // empty until the live sheets load
 // Designer tasks the sheet already carries (rows with a Designer ID, kept in step by the Apps Script) are not shown twice.
 // A status you just saved is kept on screen until the sheets show it too (or 10 minutes pass), so a slow or cached copy of a sheet can never flip it back.
 const PENDING = new Map();
@@ -4651,10 +803,10 @@ const mergeTasks = () => {
   return all;
 };
 let TASKS = mergeTasks();
-let SHEET_STATUS = [SETTINGS.tasksSheetCsv ? "Loading Tasks sheet…" : "Built-in tasks"];
-let SHEET_STATE = SETTINGS.tasksSheetCsv ? "loading" : "error";
+let SHEET_STATUS = ["Loading Tasks sheet…"];
+let SHEET_STATE = "loading";
 let hasLiveTasks = false;
-let EVENTS = GENERATED.events;   // saved copy until the live calendar feed loads
+let EVENTS = [];                 // empty until the live calendar feed loads
 let calendarLiveAt = "";
 
 const COLS = [
@@ -4702,6 +854,25 @@ try {
   LANG = ["en", "th"].includes(saved) ? saved : (/^th/i.test(navigator.language || "") ? "th" : "en");
 } catch (_) {}
 const TH = {
+  /* sign-in, loading and availability messages */
+  "Live from the Shopee Performance Database · loaded {t} Bangkok.": "ข้อมูลสดจาก Shopee Performance Database · โหลดเมื่อ {t} น. (เวลาไทย)",
+  "Could not load the tasks. Press Refresh now to try again.": "โหลดงานไม่ได้ กด “รีเฟรชทันที” เพื่อลองอีกครั้ง",
+  "Snapshot from {d}": "ข้อมูล ณ {d}",
+  "Not loaded yet": "ยังไม่ได้โหลด",
+  "Try again": "ลองอีกครั้ง",
+  "Checking your access…": "กำลังตรวจสอบสิทธิ์…",
+  "Shopee numbers are not loaded yet.": "ยังไม่ได้โหลดตัวเลข Shopee",
+  "Nothing saved here yet.": "ยังไม่มีข้อมูลที่บันทึกไว้",
+  "Could not load the saved figures. Press Refresh now to try again.": "โหลดตัวเลขที่บันทึกไว้ไม่ได้ กด “รีเฟรชทันที” เพื่อลองอีกครั้ง",
+  "The saved figures and project details are not set up yet (admin: see “Private dashboard content” in apps-script/SETUP.md).": "ยังไม่ได้ตั้งค่าตัวเลขที่บันทึกไว้และรายละเอียดโปรเจกต์ (ผู้ดูแล: ดูหัวข้อ “Private dashboard content” ใน apps-script/SETUP.md)",
+  "{t}: the status was not saved.": "{t}: บันทึกสถานะไม่สำเร็จ",
+  "Current workload could not be checked, so the team may suggest another date.": "ตรวจสอบภาระงานปัจจุบันไม่ได้ ทีมอาจเสนอวันอื่นให้",
+  "Checking the team's current workload…": "กำลังตรวจสอบภาระงานของทีม…",
+  "Assigned to <b>{n}</b> · needed by <b>{d}</b>.": "มอบหมายให้ <b>{n}</b> · ต้องการภายใน <b>{d}</b>",
+  "Tasks could not be loaded · retrying": "โหลดงานไม่ได้ · กำลังลองใหม่",
+  "Storage numbers are not available right now.": "ขณะนี้ไม่มีข้อมูลพื้นที่จัดเก็บ",
+  "Calendar: not loaded yet.": "ปฏิทิน: ยังไม่ได้โหลด",
+  "Requests go straight to the marketing team. The dashboard itself is for the marketing team only.": "คำขอจะส่งถึงทีมการตลาดโดยตรง ส่วนแดชบอร์ดใช้ได้เฉพาะทีมการตลาด",
   "AI Workspace": "พื้นที่ทำงาน AI", "Use your existing ChatGPT or Claude account": "ใช้บัญชี ChatGPT หรือ Claude ที่มีอยู่", "No dashboard API charges": "ไม่มีค่า API จากแดชบอร์ด",
   "Analysis, planning, summaries and content.": "วิเคราะห์ วางแผน สรุป และสร้างคอนเทนต์",
   "Review, writing and coding with your signed-in account.": "ทบทวน เขียน และเขียนโค้ดด้วยบัญชีที่เข้าสู่ระบบ",
@@ -4720,7 +891,6 @@ const TH = {
   "Analyse the anonymised lead data I will provide. Separate platform events from unique qualified opportunities, quotes and orders. Suggest practical follow-ups.": "วิเคราะห์ข้อมูลลีดที่ไม่ระบุตัวบุคคล แยกเหตุการณ์แพลตฟอร์มจากโอกาสที่ไม่ซ้ำและผ่านการคัดกรอง ใบเสนอราคา และคำสั่งซื้อ แนะนำการติดตาม",
   "Review the public website pages I will share for SEO and answer-engine visibility. Prioritise evidence-backed fixes and verification steps.": "ตรวจสอบหน้าเว็บไซต์สาธารณะที่ฉันจะส่งให้ด้าน SEO และการค้นหาด้วย AI จัดลำดับการแก้ไขตามหลักฐานและวิธีตรวจสอบ",
   "Continue the dashboard from the shared GitHub repository. Read AGENTS.md and docs/HANDOFF.md if present; check the latest commits and tests, create a task branch and do not merge or deploy without review.": "ทำแดชบอร์ดต่อจาก GitHub ที่ใช้ร่วมกัน อ่าน AGENTS.md และ docs/HANDOFF.md หากมี ตรวจสอบคอมมิตและการทดสอบล่าสุด สร้างบรานช์ใหม่ ห้ามรวมโค้ดหรือเผยแพร่ก่อนตรวจสอบ",
-
   /* header + tabs */
   "Bags and Gloves · Marketing operations": "Bags and Gloves · งานปฏิบัติการการตลาด",
   "Bags and Gloves — Marketing Team": "Bags and Gloves — ทีมการตลาด",
@@ -4734,13 +904,11 @@ const TH = {
   "Needs attention": "ต้องดูแลเป็นพิเศษ", "High-priority overdue work and the next due dates": "งานสำคัญที่เลยกำหนดและงานที่ใกล้ถึงกำหนด",
   "Team availability": "ความพร้อมของทีม", "Free slots · live": "ช่องว่างรับงาน · อัปเดตสด",
   "Request work from the team": "ขอใช้บริการทีมการตลาด", "Team workload": "ภาระงานของทีม", "Open tasks by status": "งานที่ยังเปิดอยู่ แยกตามสถานะ",
-  "Drive links": "ลิงก์ไฟล์ใน Drive", "Snapshot from 30 Sep 2026": "ข้อมูล ณ 30 ก.ย. 2026",
-  "Design drive storage": "พื้นที่ไดรฟ์ Design", "Snapshot from 16 Dec 2026": "ข้อมูล ณ 16 ธ.ค. 2026",
-  "Free space left": "พื้นที่ว่างที่เหลือ", "of 1,800 GB · 81% full": "จาก 1,800 GB · ใช้ไปแล้ว 81%",
-  "81% of the disk is used": "ใช้พื้นที่ดิสก์ไปแล้ว 81%",
-  "Design folder": "โฟลเดอร์ Design", "98% of the used space": "98% ของพื้นที่ที่ใช้อยู่",
-  "Files": "ไฟล์", "in 9,911 folders": "ใน 9,911 โฟลเดอร์",
-  "Biggest: 01 BAGS": "ใหญ่สุด: 01 BAGS",
+  "Drive links": "ลิงก์ไฟล์ใน Drive",
+  "Design drive storage": "พื้นที่ไดรฟ์ Design",
+  "Free space left": "พื้นที่ว่างที่เหลือ",
+  "Design folder": "โฟลเดอร์ Design",
+  "Files": "ไฟล์",
   "Design drive": "ไดรฟ์ Design", "Open the table of contents →": "เปิดสารบัญ →", "Design drive – table of contents": "ไดรฟ์ Design – สารบัญ",
   "Search any folder or file name… (e.g. logo, HDPE, ThaiFex, ใบมีด)": "ค้นหาชื่อโฟลเดอร์หรือไฟล์… (เช่น logo, HDPE, ThaiFex, ใบมีด)",
   "Search the Design drive": "ค้นหาในไดรฟ์ Design", "Loading the table of contents…": "กำลังโหลดสารบัญ…",
@@ -4773,7 +941,6 @@ const TH = {
   "No overdue tasks or tasks due in the next 7 days.": "ไม่มีงานเลยกำหนดหรืองานที่ครบกำหนดใน 7 วันข้างหน้า",
   "{n} open": "เปิดอยู่ {n}", "{n} overdue": "เลยกำหนด {n}", "⚠ = over {n} open tasks": "⚠ = เปิดอยู่เกิน {n} งาน",
   "+ {n} more on the Task board.": "+ อีก {n} งานบนบอร์ดงาน", "Nothing due in the next 7 days.": "ไม่มีงานครบกำหนดใน 7 วันข้างหน้า",
-  "{n} total tasks · {p} projects · Shopee & leads live · Calendar saved copy {c} · Meta & content snapshot {d}": "งานทั้งหมด {n} · {p} โปรเจกต์ · Shopee และลีดอัปเดตสด · ปฏิทินเป็นสำเนาที่บันทึกไว้ {c} · Meta และคอนเทนต์เป็นข้อมูล ณ {d}",
   "Unassigned": "ยังไม่มอบหมาย",
   /* task card */
   "AD-HOC": "เร่งด่วน", "Design due": "ส่งดีไซน์", "Due": "กำหนดส่ง", "overdue": "เลยกำหนด", "Publish": "เผยแพร่",
@@ -4787,35 +954,18 @@ const TH = {
   "View details": "ดูรายละเอียด", "Open brief ↗": "เปิดบรีฟ ↗", "No projects match.": "ไม่พบโปรเจกต์ที่ตรงเงื่อนไข",
   "{a}/{b} tasks done": "เสร็จ {a}/{b} งาน",
   "Ad-hoc requests": "คำขอเร่งด่วน", "Ad-hoc": "เร่งด่วน",
-  "Urgent requests from other teams or management that were not in the marketing plan. Log them in the Tasks sheet with project = Ad-hoc.": "คำขอเร่งด่วนจากทีมอื่นหรือผู้บริหารที่ไม่อยู่ในแผนการตลาด บันทึกในชีต Tasks โดยตั้งโปรเจกต์ = Ad-hoc",
   "Paid Ads Phase 2 — Meta (Ads 13–18)": "โฆษณาเสียเงิน เฟส 2 — Meta (โฆษณา 13–18)", "Meta Ads": "โฆษณา Meta",
-  "Switch to product-in-use creative. Ad 15 = Product Route (cold), Ad 16 = Try Before Scale (warm only). Targets: CPL ≤ ฿300 / ฿350 and ≥ 50% A/B leads. Review 5–7 Oct.": "เปลี่ยนเป็นครีเอทีฟแสดงการใช้งานจริง โฆษณา 15 = Product Route (กลุ่มใหม่), โฆษณา 16 = Try Before Scale (เฉพาะกลุ่มที่รู้จักแล้ว) เป้าหมาย: CPL ≤ ฿300 / ฿350 และลีดเกรด A/B ≥ 50% ทบทวน 5–7 ต.ค.",
   "LINE OA broadcasts — Sep / Oct": "บรอดแคสต์ LINE OA — ก.ย. / ต.ค.", "LINE OA": "LINE OA",
-  "Twice-weekly broadcasts at 10:30: product fit, 30th-year LINE-only code, กินเจ Kitchen Switch, Bag Price Decoder, reorder.": "บรอดแคสต์สัปดาห์ละ 2 ครั้ง เวลา 10:30: เลือกสินค้าให้เหมาะกับงาน, โค้ดเฉพาะ LINE ครบรอบ 30 ปี, กินเจ Kitchen Switch, Bag Price Decoder, สั่งซ้ำ",
   "Woon's Lens — CEO branding": "Woon's Lens — สร้างแบรนด์ผู้บริหาร (CEO)", "Social": "โซเชียล",
-  "CEO-led series: 'คดีสเปกผิด', Certificate Court, 3 questions before a quote, material matchmaker.": "ซีรีส์นำโดย CEO: 'คดีสเปกผิด', Certificate Court, 3 คำถามก่อนขอใบเสนอราคา, ตัวช่วยเลือกวัสดุ",
   "House Brand launch — Built From Real Work": "เปิดตัว House Brand — Built From Real Work", "Marketplace / Social": "มาร์เก็ตเพลส / โซเชียล",
-  "Launch 8 Oct. Proof board, use-case map, daily-use test and material guide for HDPE / CPE / Hybrid / Apron.": "เปิดตัว 8 ต.ค. บอร์ดพิสูจน์คุณภาพ, แผนที่การใช้งาน, ทดสอบใช้งานจริง และคู่มือเลือกวัสดุ HDPE / CPE / Hybrid / ผ้ากันเปื้อน",
   "10.10 campaign": "แคมเปญ 10.10", "Shopee / Social": "Shopee / โซเชียล",
-  "'หยิบเซ็ตตามงาน' — add-to-cart tease 7 Oct, reminder + กินเจ 9 Oct, one-day push 10 Oct.": "'หยิบเซ็ตตามงาน' — ทีเซอร์หยิบใส่ตะกร้า 7 ต.ค., เตือนความจำ + กินเจ 9 ต.ค., ดันยอดวันเดียว 10 ต.ค.",
   "Corporate & B2C content calendar": "ปฏิทินคอนเทนต์องค์กรและ B2C",
-  "Corporate trust, B2C buying guides, creator real-work tests and website articles.": "สร้างความน่าเชื่อถือองค์กร, คู่มือเลือกซื้อ B2C, ทดสอบใช้งานจริงโดยครีเอเตอร์ และบทความเว็บไซต์",
   "Corporate": "องค์กร", "30th Anniversary": "ครบรอบ 30 ปี",
-  "CEO video message, thank-you letters, anniversary key visuals, merit-making (24 Sep) and sports day (25 Sep).": "วิดีโอจาก CEO, จดหมายขอบคุณ, คีย์วิชวลครบรอบ, ทำบุญ (24 ก.ย.) และกีฬาสี (25 ก.ย.)",
   "Internal newsletter — Issue 07": "จดหมายข่าวภายใน — ฉบับที่ 07", "Internal": "ภายในองค์กร",
-  "September issue covering the 30th anniversary. Next data collection 26 Oct.": "ฉบับเดือนกันยายน เนื้อหาครบรอบ 30 ปี รวบรวมข้อมูลรอบถัดไป 26 ต.ค.",
   "Lead engine Phase 1 — LINE OA + website": "ระบบลีด เฟส 1 — LINE OA + เว็บไซต์", "CRM": "CRM",
-  "One lead database for LINE OA, website, Meta and Google leads with grading and follow-up SLA.": "ฐานข้อมูลลีดเดียวสำหรับ LINE OA, เว็บไซต์, Meta และ Google พร้อมการให้เกรดและ SLA การติดตาม",
   "E-commerce performance reporting": "รายงานผลการดำเนินงานอีคอมเมิร์ซ", "Reporting": "รายงาน",
-  "Shopee / Lazada / Makro PRO monthly reviews and the Month-1 'Prove the choice' review.": "ทบทวนรายเดือน Shopee / Lazada / Makro PRO และการทบทวนเดือนที่ 1 'Prove the choice'",
   "Social media": "โซเชียลมีเดีย",
   /* drive feed */
-  "Phase 1 Lead Database updated": "อัปเดตฐานข้อมูลลีด เฟส 1", "Shopee Performance Database updated": "อัปเดตฐานข้อมูลผลงาน Shopee",
-  "Designer Automation — task statuses": "Designer Automation — สถานะงานดีไซน์", "Chat bot / team": "แชตบอท / ทีม",
-  "30th Anniversary task sheet": "ชีตงานครบรอบ 30 ปี", "Sales & Marketing": "ฝ่ายขายและการตลาด",
-  "Content video W1C3 + cover uploaded": "อัปโหลดวิดีโอคอนเทนต์ W1C3 + ภาพปกแล้ว",
-  "September internal newsletter (Issue 07)": "จดหมายข่าวภายในเดือนกันยายน (ฉบับที่ 07)", "Ads 15 + 16 content brief": "บรีฟคอนเทนต์โฆษณา 15 + 16",
-  "CEO video clips uploaded": "อัปโหลดคลิปวิดีโอ CEO แล้ว", "Facebook campaign leads export": "ส่งออกลีดแคมเปญ Facebook",
   /* board */
   "Find a task": "ค้นหางาน", "Search task or project…": "ค้นหางานหรือโปรเจกต์…", "Everyone": "ทุกคน", "All projects": "ทุกโปรเจกต์",
   "All dates": "ทุกวันที่", "Overdue only": "เฉพาะที่เลยกำหนด", "Due in next 7 days": "ครบกำหนดใน 7 วันข้างหน้า", "Clear filters": "ล้างตัวกรอง",
@@ -4842,9 +992,7 @@ const TH = {
   "Ad sales": "ยอดขายจากโฆษณา", "Spend": "ค่าใช้จ่าย", "ROAS": "ROAS",
   "* September is partial (imported so far). May has no ads file in the sheet. Source: 03_Ads_Performance.": "* เดือนกันยายนเป็นข้อมูลบางส่วน (เท่าที่นำเข้าแล้ว) เดือนพฤษภาคมไม่มีไฟล์โฆษณาในชีต แหล่งข้อมูล: 03_Ads_Performance",
   "Meta lead ads": "โฆษณาหาลีด Meta", "Leads (Meta-counted)": "ลีด (นับโดย Meta)", "Average CPL": "CPL เฉลี่ย", "Link CTR": "CTR ลิงก์",
-  "target for Ads 15/16: ≤ ฿300": "เป้าหมายโฆษณา 15/16: ≤ ฿300",
   "Cost per lead by creative": "ต้นทุนต่อลีดแยกตามครีเอทีฟ", "{n} lead": "{n} ลีด", "{n} leads": "{n} ลีด",
-  "Product-in-use creative (Food HORECA) has the lowest CPL; abstract/insight creative costs 2–15× more. Bars capped at ฿700.": "ครีเอทีฟแสดงการใช้งานจริง (Food HORECA) มี CPL ต่ำสุด ส่วนครีเอทีฟแนวนามธรรม/อินไซต์ต้นทุนสูงกว่า 2–15 เท่า แท่งกราฟจำกัดที่ ฿700",
   "Lead pipeline": "ท่อลีด", "September, LINE OA + website": "กันยายน, LINE OA + เว็บไซต์",
   "Leads ({a} LINE OA · {b} website)": "ลีด ({a} LINE OA · {b} เว็บไซต์)", "Graded ({n} grade B)": "ให้เกรดแล้ว (เกรด B {n})",
   "Quotes sent": "ส่งใบเสนอราคาแล้ว", "Won deals": "ปิดการขายได้", "Past follow-up SLA": "เกิน SLA การติดตาม",
@@ -4859,19 +1007,17 @@ const TH = {
   "Social & LINE OA:": "โซเชียลและ LINE OA:", "followers, reach, engagement, broadcast open/click rates, and CEO-series performance.": "ผู้ติดตาม, การเข้าถึง, การมีส่วนร่วม, อัตราเปิด/คลิกบรอดแคสต์ และผลงานซีรีส์ CEO",
   "Budget:": "งบประมาณ:", "planned vs actual ad budget per channel and per campaign.": "งบโฆษณาที่วางแผนเทียบกับที่ใช้จริง แยกตามช่องทางและแคมเปญ",
   "Competitors & SEO:": "คู่แข่งและ SEO:", "competitor ads, keyword rankings and website article traffic.": "โฆษณาคู่แข่ง, อันดับคีย์เวิร์ด และทราฟฟิกบทความบนเว็บไซต์",
-  "Freshness:": "ความสดใหม่ของข้อมูล:", "Shopee numbers now load live. Meta, lead and content numbers are still copied by hand — publish those sheets as CSV to automate them.": "ตัวเลข Shopee โหลดสดแล้ว ส่วน Meta, ลีด และคอนเทนต์ยังคัดลอกเอง — เผยแพร่ชีตเหล่านั้นเป็น CSV เพื่อให้อัตโนมัติ", "Full reports": "รายงานฉบับเต็ม", "Shopee Performance Database ↗": "ฐานข้อมูลผลงาน Shopee ↗", "Phase 1 Lead Database ↗": "ฐานข้อมูลลีด เฟส 1 ↗",
+  "Freshness:": "ความสดใหม่ของข้อมูล:", "Shopee numbers now load live. Meta, lead and content numbers are still copied by hand — connect those sheets through the Apps Script to automate them (never publish them to the web).": "ตัวเลข Shopee โหลดสดแล้ว ส่วน Meta ลีด และคอนเทนต์ยังคัดลอกด้วยมือ — เชื่อมชีตเหล่านั้นผ่าน Apps Script เพื่อให้อัปเดตอัตโนมัติ (อย่าเผยแพร่ชีตสู่เว็บ)", "Full reports": "รายงานฉบับเต็ม", "Shopee Performance Database ↗": "ฐานข้อมูลผลงาน Shopee ↗", "Phase 1 Lead Database ↗": "ฐานข้อมูลลีด เฟส 1 ↗",
   "Ads 15 + 16 brief (includes Meta results) ↗": "บรีฟโฆษณา 15 + 16 (รวมผล Meta) ↗", "Designer Automation (content tasks) ↗": "Designer Automation (งานคอนเทนต์) ↗",
   "Sep*": "ก.ย.*", "Jan": "ม.ค.", "Feb": "ก.พ.", "Mar": "มี.ค.", "Apr": "เม.ย.", "May": "พ.ค.", "Jun": "มิ.ย.", "Jul": "ก.ค.", "Aug": "ส.ค.", "Sep": "ก.ย.", "Oct": "ต.ค.", "Nov": "พ.ย.", "Dec": "ธ.ค.",
   /* KPI + milestones + gantt */
-  "Meta cost per lead": "ต้นทุนต่อลีด Meta", "Target ≤ ฿300 (Ad 15) / ฿350 (Ad 16)": "เป้าหมาย ≤ ฿300 (โฆษณา 15) / ฿350 (โฆษณา 16)", "On target": "ถึงเป้า", "Watch": "เฝ้าระวัง",
+  "Meta cost per lead": "ต้นทุนต่อลีด Meta",  "On target": "ถึงเป้า", "Watch": "เฝ้าระวัง",
   "A/B-graded share of leads": "สัดส่วนลีดเกรด A/B", "Target ≥ 50% · only {a} of {b} graded": "เป้าหมาย ≥ 50% · ให้เกรดแล้วเพียง {a} จาก {b}", "Below target": "ต่ำกว่าเป้า",
   "Leads past follow-up SLA": "ลีดที่เกิน SLA การติดตาม", "{a} of {b} leads · target 0%": "{a} จาก {b} ลีด · เป้าหมาย 0%", "Action needed": "ต้องดำเนินการ",
   "Shopee sales vs July": "ยอดขาย Shopee เทียบเดือน ก.ค.", "August {v} confirmed": "เดือน ส.ค. ยืนยันแล้ว {v}", "Growing": "เติบโต",
   "Shopee Ads ROAS (Aug)": "ROAS โฆษณา Shopee (ส.ค.)", "Ad sales ÷ ad spend · set a target": "ยอดขายจากโฆษณา ÷ ค่าโฆษณา · ควรตั้งเป้าหมาย", "Review": "ควรทบทวน",
   "Content published (Sep)": "คอนเทนต์ที่เผยแพร่ (ก.ย.)", "{a} of {b} designer tasks": "{a} จาก {b} งานดีไซน์", "On track": "เป็นไปตามแผน", "Behind": "ล่าช้า",
-  "Ads 13–16 review starts (5–7 Oct)": "เริ่มทบทวนโฆษณา 13–16 (5–7 ต.ค.)", "10.10 tease + Ads 11/12 lead grading due": "ทีเซอร์ 10.10 + กำหนดให้เกรดลีดโฆษณา 11/12",
-  "House Brand launch": "เปิดตัว House Brand", "10.10 campaign day": "วันแคมเปญ 10.10", "Month-1 review — Prove the Choice": "ทบทวนเดือนที่ 1 — Prove the Choice",
-  "Paid Ads Phase 2 ends": "โฆษณาเสียเงิน เฟส 2 สิ้นสุด", "{n} day": "{n} วัน", "{n} days": "{n} วัน", "No upcoming milestones.": "ไม่มีวันสำคัญที่จะถึง",
+  "{n} day": "{n} วัน", "{n} days": "{n} วัน", "No upcoming milestones.": "ไม่มีวันสำคัญที่จะถึง",
   /* ad-hoc */
   "Ad-hoc = any task that is not part of the marketing team's core plan. Projects flagged <code>kind: \"adhoc\"</code> in the file, sheet rows with <b>Type = Ad-hoc</b>, or project = <b>Ad-hoc</b> all count here. Clash detection is an estimate: same person, due before the core project's deadline — set <b>Affects</b> in the sheet to be exact.": "Ad-hoc = งานทุกอย่างที่ไม่อยู่ในแผนหลักของทีมการตลาด โปรเจกต์ที่ระบุ <code>kind: \"adhoc\"</code> ในไฟล์, แถวในชีตที่ <b>Type = Ad-hoc</b> หรือโปรเจกต์ = <b>Ad-hoc</b> จะนับรวมที่นี่ การตรวจจับงานชนกันเป็นการประมาณ: คนเดียวกันและกำหนดส่งก่อนเดดไลน์ของโปรเจกต์หลัก — ระบุ <b>Affects</b> ในชีตเพื่อความแม่นยำ",
   "Open ad-hoc tasks": "งานเร่งด่วนที่เปิดอยู่", "{n}% of all open work": "{n}% ของงานที่เปิดอยู่ทั้งหมด", "Ad-hoc overdue": "งานเร่งด่วนที่เลยกำหนด",
@@ -4887,12 +1033,11 @@ const TH = {
   "Add a row in the Tasks sheet and either set <code>Project</code> = <code>Ad-hoc</code> or add a <code>Type</code> column with <code>Ad-hoc</code>. Optional columns: <code>Requested by</code>, <code>Hours</code> (estimate) and <code>Affects</code> (the core project it delays, e.g. <code>paid-ads</code>). ": "เพิ่มแถวในชีต Tasks แล้วตั้ง <code>Project</code> = <code>Ad-hoc</code> หรือเพิ่มคอลัมน์ <code>Type</code> ที่มีค่า <code>Ad-hoc</code> คอลัมน์เสริม: <code>Requested by</code>, <code>Hours</code> (ชั่วโมงโดยประมาณ) และ <code>Affects</code> (โปรเจกต์หลักที่ได้รับผลกระทบ เช่น <code>paid-ads</code>) ",
   "Open the Tasks sheet ↗": "เปิดชีต Tasks ↗",
   /* live status */
-  "Loading tasks…": "กำลังโหลดงาน…", "Refreshing tasks…": "กำลังรีเฟรชงาน…", "Live · {n} tasks · updated {t}": "สด · {n} งาน · อัปเดต {t}", "Sheet · {n} tasks · updated {t}": "ชีต · {n} งาน · อัปเดต {t}",
-  "Connection lost · retrying, showing last loaded tasks": "ขาดการเชื่อมต่อ · กำลังลองใหม่ แสดงงานที่โหลดล่าสุด", "Sheet unavailable · showing saved tasks": "ใช้ชีตไม่ได้ · แสดงงานที่บันทึกไว้",
+  "Loading tasks…": "กำลังโหลดงาน…", "Refreshing tasks…": "กำลังรีเฟรชงาน…", "Live · {n} tasks · updated {t}": "สด · {n} งาน · อัปเดต {t}",
+  "Connection lost · retrying, showing last loaded tasks": "ขาดการเชื่อมต่อ · กำลังลองใหม่ แสดงงานที่โหลดล่าสุด",
   " · designer sheet unavailable": " · ใช้ชีตดีไซน์ไม่ได้",
-  "Loading Tasks sheet…": "กำลังโหลดชีต Tasks…", "Built-in tasks": "งานที่ติดตั้งในหน้า",
+  "Loading Tasks sheet…": "กำลังโหลดชีต Tasks…",
   "New request: {t} → {p}": "คำขอใหม่: {t} → {p}", "New task: {t} → {p}": "งานใหม่: {t} → {p}", "{n} new tasks added": "เพิ่มงานใหม่ {n} งาน",
-  "Tasks, designer work, Shopee and leads update live. The calendar is a saved copy from 27 Oct 2026; Drive links, Meta and content numbers are a 30 Sep 2026 snapshot.": "งาน งานดีไซน์ Shopee และลีดอัปเดตสด ปฏิทินเป็นสำเนาที่บันทึกไว้เมื่อ 27 ต.ค. 2026 ส่วนลิงก์ Drive ตัวเลข Meta และคอนเทนต์เป็นข้อมูล ณ 30 ก.ย. 2026",
   "© Bags and Gloves · Marketing Team Hub": "© Bags and Gloves · ศูนย์รวมทีมการตลาด", "Marketing Team Hub": "ศูนย์รวมทีมการตลาด",
   /* availability */
   "Available": "ว่าง", "Limited": "เหลือน้อย", "Full": "เต็ม", "{n} of {c} slots used": "ใช้ไป {n} จาก {c} ช่อง",
@@ -5006,7 +1151,6 @@ Object.assign(TH, {
   "{n} total tasks · {p} projects · Calendar, Shopee & leads live · Meta & content snapshot {d}": "งานทั้งหมด {n} · {p} โปรเจกต์ · ปฏิทิน Shopee และลีดอัปเดตสด · Meta และคอนเทนต์เป็นข้อมูล ณ {d}",
   "Tasks, designer work, Calendar, Shopee and leads update live. Drive links, Meta and content numbers are a 30 Sep 2026 snapshot.": "งาน งานดีไซน์ ปฏิทิน Shopee และลีดอัปเดตสด ส่วนลิงก์ Drive ตัวเลข Meta และคอนเทนต์เป็นข้อมูล ณ 30 ก.ย. 2026",
   "Calendar: live from Google Calendar · {t} Bangkok": "ปฏิทิน: ข้อมูลสดจาก Google Calendar · {t} น. (เวลาไทย)",
-  "Calendar: saved copy from {d}. The live feed is not connected yet.": "ปฏิทิน: สำเนาที่บันทึกไว้เมื่อ {d} ยังไม่ได้เชื่อมต่อฟีดสด",
   "My day": "งานของฉันวันนี้", "Show tasks for": "แสดงงานของ", "Due today": "ครบกำหนดวันนี้", "Next 7 days": "7 วันข้างหน้า", "Waiting review": "รอตรวจ",
   "All clear": "เรียบร้อยดี", "Nothing overdue or due in the next 7 days.": "ไม่มีงานเกินกำหนดหรือครบกำหนดใน 7 วันข้างหน้า", "Open in Task board": "เปิดในบอร์ดงาน",
   "just now": "เมื่อสักครู่", "{n}s ago": "{n} วินาทีที่แล้ว", "{n} min ago": "{n} นาทีที่แล้ว", "Quick filters": "ตัวกรองด่วน",
@@ -5085,6 +1229,9 @@ const tasksOf = pid => TASKS.filter(t => t.project === pid);
 const progress = pid => { const ts = tasksOf(pid).filter(t => t.status !== "cancelled"); return ts.length ? Math.round(ts.filter(t => t.status === "done").length / ts.length * 100) : 0; };
 const inDays = n => { const x = new Date(today); x.setDate(x.getDate() + n); return x; };
 
+const tasksMsg = () => `<div class="empty">${T(SHEET_STATE === "error" ? "Could not load the tasks. Press Refresh now to try again." : "Loading tasks…")}</div>`;
+const extLink = (url, label, cls = "") => /^https:\/\//.test(url || "") ? `<a${cls ? ` class="${cls}"` : ""} href="${esc(url)}" target="_blank" rel="noopener">${label}</a>` : "";
+
 const isAdhoc = t => !!t.adhoc || project(t.project).kind === "adhoc";
 function taskCard(t, showProject = true){
   return `<div class="task prio-${esc(t.priority)}" data-tk="${esc(taskKey(t))}" role="button" tabindex="0" aria-label="${esc(T("Open task and change status"))}: ${esc(t.title)}">
@@ -5104,23 +1251,24 @@ function renderOverview(){
   const late = open.filter(isLate).sort((a, b) => (b.priority === "High") - (a.priority === "High") || d(b.due) - d(a.due));
   const soon = open.filter(t => d(t.due) && d(t.due) >= today && d(t.due) <= inDays(7))
     .sort((a, b) => d(a.due) - d(b.due));
+  const lastM = PERF.shopeeMonthly.at(-1), n = v => hasLiveTasks ? v : "—";
   const stats = [
-    ["Open tasks", open.length, "", "Google Sheet + designer plan"],
-    ["Overdue", late.length, "late", "Open tasks past their due date"],
-    ["Due in 7 days", soon.length, "", "Including today"],
-    ["Ad-hoc open", open.filter(isAdhoc).length, "", "Outside the core plan · see Ad-hoc impact"],
+    ["Open tasks", n(open.length), "", "Google Sheet + designer plan"],
+    ["Overdue", n(late.length), "late", "Open tasks past their due date"],
+    ["Due in 7 days", n(soon.length), "", "Including today"],
+    ["Ad-hoc open", n(open.filter(isAdhoc).length), "", "Outside the core plan · see Ad-hoc impact"],
     ["Active projects", PROJECTS.filter(p => p.status !== "Done").length, "", "Project plan snapshot"],
-    [T("{m} Shopee sales", { m: T(PERF.shopeeMonthly.at(-1).m) }), baht(PERF.shopeeMonthly.at(-1).sales), "", PERF.shopeeLive ? "Confirmed · live" : "Confirmed · snapshot"],
-    [T(PERF.leadsLive ? "Total leads" : "Sep leads"), PERF.leads.total, "", PERF.leadsLive ? T("{n} qualified A/B", { n: PERF.leads.gradeB }) : `${T("{n} grade B · snapshot", { n: PERF.leads.gradeB })}`]
+    lastM && [T("{m} Shopee sales", { m: T(lastM.m) }), baht(lastM.sales), "", PERF.shopeeLive ? "Confirmed · live" : "Confirmed · snapshot"],
+    PERF.leads && [T(PERF.leadsLive ? "Total leads" : "Sep leads"), PERF.leads.total, "", PERF.leadsLive ? T("{n} qualified A/B", { n: PERF.leads.gradeB }) : `${T("{n} grade B · snapshot", { n: PERF.leads.gradeB })}`]
   ];
-  $("#stats").innerHTML = stats.map(([l, n, c, h]) =>
+  $("#stats").innerHTML = stats.filter(Boolean).map(([l, n, c, h]) =>
     `<div class="card stat ${c || ""}"><div class="n">${n}</div><div class="l">${T(l)}</div>${h ? `<div class="h">${T(h)}</div>` : ""}</div>`).join("");
 
   renderMyDay();
 
   const counts = TEAM.map(p => TASKS.filter(t => t.assignee === p.id && isOpen(t)).length);
   const max = Math.max(SETTINGS.maxOpenTasks, ...counts);
-  $("#workload").innerHTML = TEAM.map(p => {
+  $("#workload").innerHTML = !hasLiveTasks ? tasksMsg() : TEAM.map(p => {
     const mine = TASKS.filter(t => t.assignee === p.id);
     const openN = mine.filter(t => isOpen(t)).length;
     const lateN = mine.filter(isLate).length;
@@ -5135,10 +1283,11 @@ function renderOverview(){
       <div class="wl-num ${over ? "over" : ""}">${T("{n} open", { n: openN })}${over ? " ⚠" : ""}<br><span class="sub">${T("{n} overdue", { n: lateN })}</span></div></div>`;
   }).join("") + `<div class="legend">${ALLCOLS.filter(c => c.key !== "done" && c.key !== "cancelled").map(c => `<span><i style="background:${c.color}"></i>${c.label}</span>`).join("")}<span>${T("⚠ = over {n} open tasks", { n: SETTINGS.maxOpenTasks })}</span></div>`;
 
-  $("#feed").innerHTML = FEED.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener"><span>${esc(T(f.title))}</span><span class="who">${esc(T(f.who))} · ${fmt(f.d)}</span></a>`).join("");
+  $("#feedWhen").textContent = HUB.asOf ? T("Snapshot from {d}", { d: dvDate(HUB.asOf) }) : "";
+  $("#feed").innerHTML = !FEED.length ? `<div class="empty">${hubMsg()}</div>` : FEED.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener"><span>${esc(T(f.title))}</span><span class="who">${esc(T(f.who))} · ${fmt(f.d)}</span></a>`).join("");
 
   const shown = soon.slice(0, 10);
-  $("#upcoming").innerHTML = shown.length
+  $("#upcoming").innerHTML = !hasLiveTasks ? tasksMsg() : shown.length
     ? shown.map(t => taskCard(t)).join("") + (soon.length > shown.length ? `<div class="note">${T("+ {n} more on the Task board.", { n: soon.length - shown.length })}</div>` : "")
     : `<div class="sub">${T("Nothing due in the next 7 days.")}</div>`;
   renderSources();
@@ -5162,6 +1311,7 @@ function myBuckets(who){
   };
 }
 function renderMyDay(){
+  if (!hasLiveTasks){ $("#myday").innerHTML = `<div class="myday-head"><h2>${T("My day")}</h2></div>${tasksMsg()}`; return; }
   const people = TEAM.filter(p => TASKS.some(t => t.assignee === p.id && isOpen(t)));
   if (WHO && !people.some(p => p.id === WHO)) WHO = "";
   const B = myBuckets(WHO);
@@ -5202,22 +1352,26 @@ function tickAge(){
 function setOnline(){
   const off = !navigator.onLine;
   $("#offlineBar").hidden = !off;
-  if (!off) loadSheetTasks(true);
+  if (!off){ loadSheetTasks(true); if (AUTH.token && !AUTH.allowed) verifyAccess(); }
 }
 
 
 /* ---------- Task detail: click a task, change its status right away ---------- */
 const STATUS_OUT = { todo: "To do", doing: "In progress", review: "Review", done: "Done", rework: "Needs rework", approval: "Waiting approval", ready: "Ready", blocked: "Blocked", waitinfo: "Waiting for info", onhold: "On hold", postponed: "Postponed", cancelled: "Cancelled" };
 let openTaskKey = "";
-const getNotify = () => { try { return localStorage.getItem("dashboard-notify") !== "0"; } catch (_) { return true; } };
+// "-2": an earlier version could switch this off by itself, so the old saved value is ignored.
+const getNotify = () => { try { return localStorage.getItem("dashboard-notify-2") !== "0"; } catch (_) { return true; } };
 const getPass = () => { try { return localStorage.getItem("dashboard-pass") || ""; } catch (_) { return ""; } };
 const setPass = v => { try { v ? localStorage.setItem("dashboard-pass", v) : localStorage.removeItem("dashboard-pass"); } catch (_) {} };
 const deviceId = (() => { try { let v = localStorage.getItem("dashboard-device"); if (!v){ v = "d" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem("dashboard-device", v); } return v; } catch (_) { return "anon"; } })();
 const taskByKey = k => TASKS.find(t => taskKey(t) === k);
 function openTask(t){
+  if (!canSee()) return;
+  if (/^#p\//.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);   // so the project link in this panel works again
+  panelView = { kind: "task" };
   openTaskKey = taskKey(t);
   const lateTxt = isLate(t) ? ` · <span class="late">${T("overdue")}</span>` : "";
-  const sheetUrl = (t.designerId || (t.id && String(t.id).startsWith("BG-")) || (t.id && String(t.id).startsWith("HL-"))) ? LINKS.designer : SETTINGS.tasksSheetEdit;
+  const sheetUrl = (t.designerId || (t.id && String(t.id).startsWith("BG-")) || (t.id && String(t.id).startsWith("HL-"))) ? LINKS.designer || SETTINGS.tasksSheetEdit : SETTINGS.tasksSheetEdit;
   $("#panel").innerHTML = `
     <button class="btn close" onclick="closePanel()">${T("✕ Close")}</button>
     <h2>${esc(t.title)}</h2>
@@ -5243,10 +1397,13 @@ function openTask(t){
 }
 /* After a save, look at the sheets again a little later: if something else (a bot, another script) has put the old status back, say so. */
 async function verifyStatus(snap){
+  const mine = session;
   try {
+    if (!canSee()) return;
     const label = k => T((ALLCOLS.find(c => c.key === k) || { label: k }).label);
     const sheetTask = rowsToTasks(await fetchRows()).find(x => snap.designerId ? x.designerId === snap.designerId : (x.title === snap.title && (!snap.reqId || x.reqId === snap.reqId)));
     const dTasks = snap.designerId ? await fetchDesignerTasks() : [];
+    if (mine !== session) return;
     const problems = [];
     if (sheetTask && sheetTask.status !== snap.key) problems.push(T("Tasks sheet shows {s}", { s: label(sheetTask.status) }));
     if (snap.designerId && !TASKS_ONLY_KEYS.includes(snap.key)){
@@ -5281,6 +1438,8 @@ async function setTaskStatus(key, extra = {}){
   if (!pass){ say(T("Enter the team passcode first."), "err"); $("#passIn")?.focus(); return; }
   if (key === "postponed" && !extra.newDue){ say(T("Pick the new date first."), "err"); $("#stDue")?.focus(); return; }
   if ((COLS_EXTRA.find(c => c.key === key) || {}).need && !(extra.note || "").trim()){ say(T("Add a short reason so the team knows why."), "err"); $("#stNote")?.focus(); return; }
+  const notify = $("#notifyBox") ? $("#notifyBox").checked : getNotify();   // read before anything is redrawn
+  const myKey = openTaskKey, mySession = session, here = () => panelView?.kind === "task" && openTaskKey === myKey;
   const prev = { status: t.status, note: t.note, due: t.due };
   const next = { status: key, note: extra.note || "", ...(key === "postponed" ? { due: extra.newDue } : {}), until: Date.now() + 10 * 60000 };
   PENDING.set(tid(t), next);
@@ -5290,12 +1449,13 @@ async function setTaskStatus(key, extra = {}){
   say(T("Saving…"));
   try {
     const r = await fetch(SETTINGS.apiUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "setStatus", passcode: pass, deviceId, status: STATUS_OUT[key], note: extra.note || "", newDue: extra.newDue || "", notify: !!$("#notifyBox")?.checked, designerId: t.designerId || (DESIGN_TASKS.includes(t) ? t.id : ""),
+      body: JSON.stringify({ action: "setStatus", passcode: pass, deviceId, status: STATUS_OUT[key], note: extra.note || "", newDue: extra.newDue || "", notify, designerId: t.designerId || (DESIGN_TASKS.includes(t) ? t.id : ""),
         reqId: t.reqId || "", title: t.title, project: project(t.project).name }) });
     const j = await r.json();
+    if (mySession !== session) return;                 // signed out meanwhile
     if (!j.ok){ const e = new Error(j.error || "Rejected"); e.code = j.code; throw e; }
     setPass(pass);
-    try { localStorage.setItem("dashboard-notify", $("#notifyBox")?.checked ? "1" : "0"); } catch (_) {}
+    try { localStorage.setItem("dashboard-notify-2", notify ? "1" : "0"); } catch (_) {}
     const where = (j.saved || []).length ? " " + T("Saved in: {w}.", { w: j.saved.join(" · ") }) : "";
     say(T("Saved — the team sees it now.") + where + (j.emailed ? " " + T("Email sent to {to}.", { to: (j.emailTo || []).join(", ") }) : ""), "ok");
     if (j.verified === false) say(T("Saved, but a sheet still shows the old value: {p}. Something else (a bot or another script) may be changing it.", { p: j.problem || "" }), "err");
@@ -5304,12 +1464,14 @@ async function setTaskStatus(key, extra = {}){
     toast(T("{t} → {s}", { t: t.title, s: T(ALLCOLS.find(c => c.key === key).label) }));
     loadSheetTasks(true);                              // pull the sheet's own copy straight away
   } catch (e) {
+    if (mySession !== session) return;
     PENDING.delete(tid(t)); Object.assign(t, prev); renderAll();
-    document.querySelectorAll("#panel .stbtn").forEach(b => { const on = b.dataset.st === prev.status; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
-    if (e.code === "passcode"){ setPass(""); $("#passrow").hidden = false; say(T("Wrong passcode — try again."), "err"); }
+    if (!here()) toast(T("{t}: the status was not saved.", { t: t.title }));
+    else document.querySelectorAll("#panel .stbtn").forEach(b => { const on = b.dataset.st === prev.status; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    if (e.code === "passcode"){ setPass(""); if (here()) $("#passrow").hidden = false; say(T("Wrong passcode — try again."), "err"); }
     else say(/switched off|EDIT_PASSCODE|Unknown/i.test(e.message) || e instanceof TypeError ? T("Could not save. Status editing needs the updated Apps Script (see apps-script/SETUP.md).") + " (" + e.message.slice(0, 80) + ")" : e.message, "err");
   }
-  document.querySelectorAll("#panel .stbtn").forEach(b => { b.disabled = false; });
+  if (here()) document.querySelectorAll("#panel .stbtn").forEach(b => { b.disabled = false; });
 }
 
 
@@ -5317,26 +1479,26 @@ async function setTaskStatus(key, extra = {}){
 function renderSources(){
   const t = ms => ms ? new Date(ms).toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" }) : "";
   const rows = [
-    { n: "Tasks (Google Sheet)", ok: SHEET_STATE === "live" || SHEET_STATE === "ok", bad: SHEET_STATE === "error", note: lastLoadAt ? T("Live · loaded {t}", { t: t(lastLoadAt) }) : T("Saved copy"), url: SETTINGS.tasksSheetEdit },
-    { n: "Designer Automation", ok: !designFailed && !!lastDesignAt, bad: designFailed, note: designFailed ? T("Not loading") + (designError ? " (" + designError + ")" : "") : lastDesignAt ? T("Live · loaded {t}", { t: t(lastDesignAt) }) + (designerVia === "script" ? "" : " · CSV") : T("Saved copy"), url: LINKS.designer },
-    { n: "Shopee Performance Database", ok: !!PERF.shopeeLive, note: PERF.shopeeLive ? T("Live · loaded {t}", { t: PERF.shopeeLive }) : T("Saved copy"), url: LINKS.shopee },
-    { n: "Phase 1 Lead Database", ok: !!PERF.leadsLive, note: PERF.leadsLive ? T("Live · summary tab") : T("Saved copy"), url: LINKS.leads },
-    { n: "Google Calendar", ok: !!calendarLiveAt, note: calendarLiveAt ? T("Live · loaded {t}", { t: calendarLiveAt }) : T("Saved copy"), url: "https://calendar.google.com/calendar/u/0/r" },
-    { n: "Meta ads · Facebook leads", ok: false, note: T("Saved copy (30 Sep)"), url: LINKS.fbLeads }
+    { n: "Tasks (Google Sheet)", ok: SHEET_STATE === "live" || SHEET_STATE === "ok", bad: SHEET_STATE === "error", note: lastLoadAt ? T("Live · loaded {t}", { t: t(lastLoadAt) }) : T(SHEET_STATE === "error" ? "Not loading" : "Loading…"), url: SETTINGS.tasksSheetEdit },
+    { n: "Designer Automation", ok: !designFailed && !!lastDesignAt, bad: designFailed, note: designFailed ? T("Not loading") + (designError ? " (" + designError + ")" : "") : lastDesignAt ? T("Live · loaded {t}", { t: t(lastDesignAt) }) : T("Loading…"), url: LINKS.designer },
+    { n: "Shopee Performance Database", ok: !!PERF.shopeeLive, note: PERF.shopeeLive ? T("Live · loaded {t}", { t: PERF.shopeeLive }) : T(PERF.shopeeMonthly.length ? "Saved copy" : "Not loaded yet"), url: LINKS.shopee },
+    { n: "Phase 1 Lead Database", ok: !!PERF.leadsLive, note: PERF.leadsLive ? T("Live · summary tab") : T(PERF.leads ? "Saved copy" : "Not loaded yet"), url: LINKS.leads },
+    { n: "Google Calendar", ok: !!calendarLiveAt, note: calendarLiveAt ? T("Live · loaded {t}", { t: calendarLiveAt }) : T("Not loaded yet"), url: "https://calendar.google.com/calendar/u/0/r" },
+    { n: "Meta ads · Facebook leads", ok: false, note: T(PERF.meta ? "Saved copy (30 Sep)" : "Not loaded yet"), url: LINKS.fbLeads }
   ];
-  $("#sources").innerHTML = rows.map(r => `<div class="src-row ${r.ok ? "ok" : r.bad ? "bad" : ""}"><i aria-hidden="true"></i><div><b>${T(r.n)}</b><span>${esc(r.note)}</span></div><a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">${T("Open ↗")}</a></div>`).join("");
+  $("#sources").innerHTML = rows.map(r => `<div class="src-row ${r.ok ? "ok" : r.bad ? "bad" : ""}"><i aria-hidden="true"></i><div><b>${T(r.n)}</b><span>${esc(r.note)}</span></div>${extLink(r.url, T("Open ↗"), "btn") || "<span></span>"}</div>`).join("");
 }
 
 /* ---------- Projects ---------- */
 function renderProjects(){
   const st = $("#pjStatus").value, ch = $("#pjChannel").value;
   const list = PROJECTS.filter(p => (!st || p.status === st) && (!ch || p.channel === ch));
-  $("#projects").innerHTML = list.map(p => {
+  $("#projects").innerHTML = (HUB.state === "ready" ? "" : `<div class="warn" style="grid-column:1/-1;margin:0">${hubMsg()}</div>`) + (list.map(p => {
     const ts = tasksOf(p.id), pr = progress(p.id);
     const late = ts.filter(isLate).length;
     return `<div class="card pj">
       <span class="tag">${esc(T(p.channel))}</span>
-      <span class="pill" style="background:${PJ_COLORS[p.status] || "var(--todo)"}">${esc(T(p.status))}</span>
+      ${p.status ? `<span class="pill" style="background:${PJ_COLORS[p.status] || "var(--todo)"}">${esc(T(p.status))}</span>` : ""}
       <h3>${esc(p.name)}</h3>
       <div class="meta"><span>👤 ${esc(person(p.owner).name)}</span>${p.due ? `<span>📅 ${T("Due")} ${fmt(p.due)}</span>` : ""}${late ? `<span style="color:var(--late);font-weight:600">${T("{n} overdue", { n: late })}</span>` : ""}</div>
       <p>${esc(p.goal)}</p>
@@ -5344,9 +1506,9 @@ function renderProjects(){
       <div class="row"><span>${T("{a}/{b} tasks done", { a: ts.filter(t => t.status === "done").length, b: ts.filter(t => t.status !== "cancelled").length })}</span><span>${pr}%</span></div>
       <div class="btns">
         <a class="btn primary" href="#p/${esc(p.id)}">${T("View details")}</a>
-        ${p.briefUrl ? `<a class="btn" href="${esc(p.briefUrl)}" target="_blank" rel="noopener">${T("Open brief ↗")}</a>` : ""}
+        ${extLink(p.briefUrl, T("Open brief ↗"), "btn")}
       </div></div>`;
-  }).join("") || `<div class="sub">${T("No projects match.")}</div>`;
+  }).join("") || `<div class="sub">${T("No projects match.")}</div>`);
 }
 
 /* ---------- Board ---------- */
@@ -5359,6 +1521,7 @@ function renderBoard(){
     && (when !== "today" || (isOpen(t) && d(t.due) && iso(d(t.due)) === iso(today)))
     && (when !== "week" || (isOpen(t) && d(t.due) && d(t.due) >= today && d(t.due) <= inDays(7))));
   renderWhenChips();
+  if (!hasLiveTasks){ $("#boardSummary").textContent = ""; $("#board").innerHTML = tasksMsg(); $("#boardExtraWrap").innerHTML = ""; $("#boardNote").textContent = ""; return; }
   $("#boardSummary").textContent = T(list.length === 1 ? "{n} task shown · {m} overdue" : "{n} tasks shown · {m} overdue", { n: list.length, m: list.filter(isLate).length });
   const lane = c => {
     const ts = list.filter(t => t.status === c.key).sort((a, b) => (d(a.due) || 0) - (d(b.due) || 0));
@@ -5406,6 +1569,8 @@ function renderCalendar(){
   $("#cal").innerHTML = html;
 }
 function openDay(ds){
+  if (!canSee()) return;
+  panelView = { kind: "day" };
   const evs = eventsOn(ds);
   $("#panel").innerHTML = `<button class="btn close" onclick="closePanel()">${T("✕ Close")}</button>
     <h2>${d(ds).toLocaleDateString(LOC(), { weekday: "long", day: "numeric", month: "long" })}</h2>
@@ -5423,39 +1588,39 @@ function renderPerf(){
   const P = PERF, sm = P.shopeeMonthly, last = sm.at(-1), prev = sm.at(-2), jan = sm[0];
   const L = P.leads, C = P.content, A = P.augCash;
   const cplMax = 700;
-  $("#perf").innerHTML = `
-    <div class="warn">${P.shopeeLive ? T("Live from the Shopee Performance Database · loaded {t} Bangkok. Meta, leads and content numbers are still a snapshot from {d}.", { t: P.shopeeLive, d: fmt(SETTINGS.lastUpdated) }) : T("Numbers are copied from the Drive sheets on {d}. Shopee September is not imported yet, so monthly sales stop at August. Update the PERF block in the file when new data lands.", { d: fmt(SETTINGS.lastUpdated) })}</div>
+  $("#perf").innerHTML = `${HUB.state === "ready" ? "" : `<div class="warn">${hubMsg()}</div>`}
+    ${sm.length ? `<div class="warn">${P.shopeeLive && !HUB.asOf ? T("Live from the Shopee Performance Database · loaded {t} Bangkok.", { t: P.shopeeLive }) : P.shopeeLive ? T("Live from the Shopee Performance Database · loaded {t} Bangkok. Meta, leads and content numbers are still a snapshot from {d}.", { t: P.shopeeLive, d: fmt(HUB.asOf) }) : T("Numbers are copied from the Drive sheets on {d}. Shopee September is not imported yet, so monthly sales stop at August. Update the PERF block in the file when new data lands.", { d: fmt(HUB.asOf) })}</div>` : `<div class="warn">${T("Shopee numbers are not loaded yet.")}</div>`}
 
-    <h2>${T("Shopee — sales")}</h2>
+    ${sm.length ? `<h2>${T("Shopee — sales")}</h2>
     <div class="grid stats">
-      <div class="card stat"><div class="n">${baht(last.sales)}</div><div class="l">${T("{m} confirmed sales", { m: T(last.m) })}</div><div class="h">${T("{p}% vs {pm} · {x}× January", { pm: T(prev.m), p: (last.sales >= prev.sales ? "+" : "") + Math.round((last.sales / prev.sales - 1) * 100), x: (last.sales / jan.sales).toFixed(1) })}</div></div>
+      <div class="card stat"><div class="n">${baht(last.sales)}</div><div class="l">${T("{m} confirmed sales", { m: T(last.m) })}</div><div class="h">${!prev ? "" : T("{p}% vs {pm} · {x}× January", { pm: T(prev.m), p: (last.sales >= prev.sales ? "+" : "") + Math.round((last.sales / prev.sales - 1) * 100), x: (last.sales / jan.sales).toFixed(1) })}</div></div>
       <div class="card stat"><div class="n">${num(last.orders)}</div><div class="l">${T("{m} confirmed orders", { m: T(last.m) })}</div><div class="h">${T("AOV {v}", { v: baht(last.sales / last.orders) })}</div></div>
-      <div class="card stat"><div class="n">${baht(A.netCash)}</div><div class="l">${T("{m} net cash received", { m: T(A.m) })}</div><div class="h">${T("after {f} Shopee fees and {v} vouchers · COGS pending", { f: baht(A.fees), v: baht(A.voucher) })}</div></div>
+      ${A ? `<div class="card stat"><div class="n">${baht(A.netCash)}</div><div class="l">${T("{m} net cash received", { m: T(A.m) })}</div><div class="h">${T("after {f} Shopee fees and {v} vouchers · COGS pending", { f: baht(A.fees), v: baht(A.voucher) })}</div></div>` : ""}
     </div>
     <div class="grid two" style="margin-top:14px">
       <div class="card"><b>${T("Confirmed sales by month (THB)")}</b>${barChart(sm, "sales", v => (v / 1000).toFixed(0) + "K", true)}</div>
       <div class="card"><b>${T("Confirmed orders by month")}</b>${barChart(sm, "orders", v => num(v), true)}</div>
-    </div>
+    </div>` : ""}
 
-    <h2>${T("Shopee Ads")}</h2>
+    ${P.shopeeAds.length ? `<h2>${T("Shopee Ads")}</h2>
     <div class="card tscroll"><table>
       <tr>${["Month", "Impressions", "Clicks", "CTR", "Orders", "Ad sales", "Spend", "ROAS"].map(x => `<th>${T(x)}</th>`).join("")}</tr>
       ${P.shopeeAds.map(r => `<tr><td>${T(r.m.replace("*", ""))}${r.partial || r.m.endsWith("*") ? "*" : ""}</td><td>${num(r.impr)}</td><td>${num(r.clicks)}</td><td>${(r.clicks / r.impr * 100).toFixed(2)}%</td><td>${num(r.orders)}</td><td>${baht(r.sales)}</td><td>${baht(r.spend)}</td><td><b>${(r.sales / r.spend).toFixed(2)}×</b></td></tr>`).join("")}
-    </table><div class="note">${P.shopeeLive ? (P.shopeeAds.some(r => r.partial) ? T("* Partial month (data so far). Source: 03_Ads_Performance.") : T("Source: 03_Ads_Performance.")) : T("* September is partial (imported so far). May has no ads file in the sheet. Source: 03_Ads_Performance.")}</div></div>
+    </table><div class="note">${P.shopeeLive ? (P.shopeeAds.some(r => r.partial) ? T("* Partial month (data so far). Source: 03_Ads_Performance.") : T("Source: 03_Ads_Performance.")) : T("* September is partial (imported so far). May has no ads file in the sheet. Source: 03_Ads_Performance.")}</div></div>` : ""}
 
-    <h2>${T("Meta lead ads")} <span class="sub">${P.meta.period}</span></h2>
+    ${P.meta ? `<h2>${T("Meta lead ads")} <span class="sub">${P.meta.period}</span></h2>
     <div class="grid stats">
       <div class="card stat"><div class="n">${baht(P.meta.spend)}</div><div class="l">${T("Spend")}</div></div>
       <div class="card stat"><div class="n">${P.meta.leads}</div><div class="l">${T("Leads (Meta-counted)")}</div></div>
-      <div class="card stat"><div class="n">${baht(P.meta.cpl)}</div><div class="l">${T("Average CPL")}</div><div class="h">${T("target for Ads 15/16: ≤ ฿300")}</div></div>
+      <div class="card stat"><div class="n">${baht(P.meta.cpl)}</div><div class="l">${T("Average CPL")}</div><div class="h">${esc(T(P.meta.target || ""))}</div></div>
       <div class="card stat"><div class="n">${P.meta.ctr}</div><div class="l">${T("Link CTR")}</div></div>
     </div>
     <div class="card" style="margin-top:14px"><b>${T("Cost per lead by creative")}</b>
       ${P.meta.creatives.map(c => `<div class="hbar"><span>${esc(c.name)} <span class="sub">· ${T(c.leads === 1 ? "{n} lead" : "{n} leads", { n: c.leads })}</span></span><div class="track"><i class="${c.cpl > 350 ? "bad" : ""}" style="width:${Math.min(c.cpl, cplMax) / cplMax * 100}%"></i></div><b>${baht(c.cpl)}</b></div>`).join("")}
-      <div class="note">${T("Product-in-use creative (Food HORECA) has the lowest CPL; abstract/insight creative costs 2–15× more. Bars capped at ฿700.")}</div>
-    </div>
+      <div class="note">${esc(T(P.meta.note || ""))}</div>
+    </div>` : ""}
 
-    <h2>${T("Lead pipeline")} <span class="sub">${T(P.leadsLive ? "Phase 1 · all sources" : "September, LINE OA + website")}</span></h2>
+    ${L ? `<h2>${T("Lead pipeline")} <span class="sub">${T(P.leadsLive ? "Phase 1 · all sources" : "September, LINE OA + website")}</span></h2>
     <div class="card">
       <div class="funnel">
         <div><b>${L.total}</b><span>${P.leadsLive ? T("Leads (all sources)") : T("Leads ({a} LINE OA · {b} website)", { a: L.line, b: L.web })}</span></div>
@@ -5465,9 +1630,9 @@ function renderPerf(){
         <div style="border-color:var(--late)"><b style="color:var(--late)">${L.slaOverdue}</b><span>${T("Past follow-up SLA")}</span></div>
       </div>
       <div class="note">${P.leadsLive ? T("Live from the Phase 1 Lead Database summary tab. Grade and follow-up are the gap between leads and revenue.") : T("Most leads have no grade or owner yet — grading and follow-up are the gap between leads and revenue.")}</div>
-    </div>
+    </div>` : ""}
 
-    <h2>${T("Content production")} <span class="sub">${T("designer tasks")}</span></h2>
+    ${C ? `<h2>${T("Content production")} <span class="sub">${T("designer tasks")}</span></h2>
     <div class="card">
       <div class="funnel">
         <div><b>${C.total}</b><span>${LANG === "th" ? "งาน" + C.month : C.month + " tasks"}</span></div>
@@ -5476,7 +1641,7 @@ function renderPerf(){
         <div><b>${C.briefed}</b><span>${T('Still "Briefed" in sheet')}</span></div>
         <div><b>${C.oct} / ${C.nov}</b><span>${T("Planned Oct / Nov")}</span></div>
       </div>
-    </div>
+    </div>` : ""}
 
     <h2>${T("Data to add next")} <span class="sub">${T("to complete the dashboard")}</span></h2>
     <div class="card gaps"><ul>${[
@@ -5487,45 +1652,50 @@ function renderPerf(){
         ["Social & LINE OA:", "followers, reach, engagement, broadcast open/click rates, and CEO-series performance."],
         ["Budget:", "planned vs actual ad budget per channel and per campaign."],
         ["Competitors & SEO:", "competitor ads, keyword rankings and website article traffic."],
-        ["Freshness:", "Shopee numbers now load live. Meta, lead and content numbers are still copied by hand — publish those sheets as CSV to automate them."]
+        ["Freshness:", "Shopee numbers now load live. Meta, lead and content numbers are still copied by hand — connect those sheets through the Apps Script to automate them (never publish them to the web)."]
       ].map(([k, v]) => `<li><b>${esc(T(k))}</b> ${esc(T(v))}</li>`).join("")}</ul></div>
 
-    <h2>${T("Full reports")}</h2>
+    ${LINKS.shopee ? `<h2>${T("Full reports")}</h2>
     <div class="card links">
-      <a href="${LINKS.shopee}" target="_blank" rel="noopener">${T("Shopee Performance Database ↗")}</a>
-      <a href="${LINKS.leads}" target="_blank" rel="noopener">${T("Phase 1 Lead Database ↗")}</a>
-      <a href="${LINKS.ads1516}" target="_blank" rel="noopener">${T("Ads 15 + 16 brief (includes Meta results) ↗")}</a>
-      <a href="${LINKS.designer}" target="_blank" rel="noopener">${T("Designer Automation (content tasks) ↗")}</a>
-    </div>`;
+      ${extLink(LINKS.shopee, T("Shopee Performance Database ↗"))}
+      ${extLink(LINKS.leads, T("Phase 1 Lead Database ↗"))}
+      ${extLink(LINKS.ads1516, T("Ads 15 + 16 brief (includes Meta results) ↗"))}
+      ${extLink(LINKS.designer, T("Designer Automation (content tasks) ↗"))}
+    </div>` : ""}`;
 }
 
 
 /* ---------- KPI scorecard, milestones, timeline (company additions) ---------- */
 function renderKpis(){
   const P = PERF, L = P.leads, sm = P.shopeeMonthly, ads = P.shopeeAds;
-  const adRef = ads.filter(r => !r.partial).at(-1) || ads.at(-1);
-  const roas = adRef.sales / adRef.spend;
-  const abShare = L.gradeB / L.total * 100, slaPct = L.slaOverdue / L.total * 100;
-  const pub = P.content.published / P.content.total * 100;
-  const k = [
-    ["Meta cost per lead", baht(P.meta.cpl), T("Target ≤ ฿300 (Ad 15) / ฿350 (Ad 16)"), P.meta.cpl <= 300 ? "ok" : P.meta.cpl <= 350 ? "warn2" : "bad", P.meta.cpl <= 300 ? "On target" : "Watch"],
-    ["A/B-graded share of leads", abShare.toFixed(0) + "%", T(PERF.leadsLive ? "Target ≥ 50% · only {a} of {b} qualified" : "Target ≥ 50% · only {a} of {b} graded", { a: L.graded, b: L.total }), abShare >= 50 ? "ok" : "bad", abShare >= 50 ? "On target" : "Below target"],
-    ["Leads past follow-up SLA", slaPct.toFixed(0) + "%", T("{a} of {b} leads · target 0%", { a: L.slaOverdue, b: L.total }), slaPct <= 10 ? "ok" : "bad", slaPct <= 10 ? "On target" : "Action needed"],
-    [T("Shopee sales vs {pm}", { pm: T(sm.at(-2).m) }), (sm.at(-1).sales >= sm.at(-2).sales ? "+" : "") + Math.round((sm.at(-1).sales / sm.at(-2).sales - 1) * 100) + "%", T("{m} {v} confirmed", { m: T(sm.at(-1).m), v: baht(sm.at(-1).sales) }), sm.at(-1).sales >= sm.at(-2).sales ? "ok" : "warn2", sm.at(-1).sales >= sm.at(-2).sales ? "Growing" : "Review"],
-    [T("Shopee Ads ROAS ({m})", { m: T(adRef.m.replace("*", "")) }), roas.toFixed(2) + "×", T("Ad sales ÷ ad spend · set a target"), roas >= 3 ? "ok" : "warn2", roas >= 3 ? "On target" : "Review"],
-    ["Content published (Sep)", pub.toFixed(0) + "%", T("{a} of {b} designer tasks", { a: P.content.published, b: P.content.total }), pub >= 70 ? "ok" : "warn2", pub >= 70 ? "On track" : "Behind"]
-  ];
+  const adRef = ads.filter(r => !r.partial).at(-1) || ads.at(-1), k = [];
+  if (P.meta) k.push(["Meta cost per lead", baht(P.meta.cpl), esc(T(P.meta.kpiTarget || "")), P.meta.cpl <= 300 ? "ok" : P.meta.cpl <= 350 ? "warn2" : "bad", P.meta.cpl <= 300 ? "On target" : "Watch"]);
+  if (L){
+    const abShare = L.gradeB / L.total * 100, slaPct = L.slaOverdue / L.total * 100;
+    k.push(["A/B-graded share of leads", abShare.toFixed(0) + "%", T(PERF.leadsLive ? "Target ≥ 50% · only {a} of {b} qualified" : "Target ≥ 50% · only {a} of {b} graded", { a: L.graded, b: L.total }), abShare >= 50 ? "ok" : "bad", abShare >= 50 ? "On target" : "Below target"],
+      ["Leads past follow-up SLA", slaPct.toFixed(0) + "%", T("{a} of {b} leads · target 0%", { a: L.slaOverdue, b: L.total }), slaPct <= 10 ? "ok" : "bad", slaPct <= 10 ? "On target" : "Action needed"]);
+  }
+  if (sm.length > 1) k.push([T("Shopee sales vs {pm}", { pm: T(sm.at(-2).m) }), (sm.at(-1).sales >= sm.at(-2).sales ? "+" : "") + Math.round((sm.at(-1).sales / sm.at(-2).sales - 1) * 100) + "%", T("{m} {v} confirmed", { m: T(sm.at(-1).m), v: baht(sm.at(-1).sales) }), sm.at(-1).sales >= sm.at(-2).sales ? "ok" : "warn2", sm.at(-1).sales >= sm.at(-2).sales ? "Growing" : "Review"]);
+  if (adRef){
+    const roas = adRef.sales / adRef.spend;
+    k.push([T("Shopee Ads ROAS ({m})", { m: T(adRef.m.replace("*", "")) }), roas.toFixed(2) + "×", T("Ad sales ÷ ad spend · set a target"), roas >= 3 ? "ok" : "warn2", roas >= 3 ? "On target" : "Review"]);
+  }
+  if (P.content){
+    const pub = P.content.published / P.content.total * 100;
+    k.push(["Content published (Sep)", pub.toFixed(0) + "%", T("{a} of {b} designer tasks", { a: P.content.published, b: P.content.total }), pub >= 70 ? "ok" : "warn2", pub >= 70 ? "On track" : "Behind"]);
+  }
+  if (!k.length){ $("#kpis").innerHTML = `<div class="card empty">${hubMsg()}</div>`; return; }
   $("#kpis").innerHTML = k.map(([l, n, t, c, st]) => `<div class="card kpi ${c}"><div class="l">${T(l)}</div><div class="n">${n}</div><div class="tg">${t}</div><span class="st">${T(st)}</span></div>`).join("");
 }
 function renderMilestones(){
-  const M = [["2026-10-05", "Ads 13–16 review starts (5–7 Oct)"], ["2026-10-07", "10.10 tease + Ads 11/12 lead grading due"], ["2026-10-08", "House Brand launch"], ["2026-10-10", "10.10 campaign day"], ["2026-10-17", "Month-1 review — Prove the Choice"], ["2026-10-27", "Paid Ads Phase 2 ends"]]
-    .filter(m => d(m[0]) >= today).slice(0, 5);
+  const M = MILESTONES.filter(m => d(m[0]) >= today).slice(0, 5);
   $("#mile").innerHTML = M.map(([dt, t]) => { const n = Math.round((d(dt) - today) / 864e5);
     return `<div><b>${n === 0 ? T("Today") : T(n === 1 ? "{n} day" : "{n} days", { n })}</b><span>${fmt(dt)} · ${esc(T(t))}</span></div>`; }).join("");
   $("#keydates").hidden = !M.length;
 }
 function renderGantt(){
   const ps = PROJECTS.filter(p => p.start && p.due);
+  if (!ps.length){ $("#gantt").innerHTML = `<div class="empty">${hubMsg()}</div>`; return; }
   const a = new Date(Math.min(...ps.map(p => d(p.start)))), b = new Date(Math.max(...ps.map(p => d(p.due))));
   const span = Math.max(1, b - a), pos = x => Math.min(100, Math.max(0, (x - a) / span * 100));
   const tl = today >= a && today <= b ? `<i class="gt" style="left:${pos(today)}%"></i>` : "";
@@ -5536,6 +1706,7 @@ function renderGantt(){
 
 /* ---------- Ad-hoc impact: work outside the core marketing plan ---------- */
 function renderAdhoc(){
+  if (!hasLiveTasks){ $("#adhocView").innerHTML = `<div class="card">${tasksMsg()}</div>`; return; }
   const open = TASKS.filter(t => isOpen(t));
   const ah = open.filter(isAdhoc), core = open.filter(t => !isAdhoc(t));
   const ahLate = ah.filter(isLate).length, coreLate = core.filter(isLate).length;
@@ -5587,8 +1758,24 @@ function renderAdhoc(){
 
 /* ---------- Project detail panel ---------- */
 function openDetail(pid){
-  const p = PROJECTS.find(x => x.id === pid);
+  const p = canSee() && PROJECTS.find(x => x.id === pid);
   if (!p){ closePanel(); return; }
+  const html = detailHtml(p);
+  panelView = { kind: "project", id: pid, html };
+  $("#panel").innerHTML = html;
+  showPanel();
+}
+/* Live updates may refresh an open project panel (scroll position kept). An open task or day panel is never redrawn: someone may be typing in it. */
+function refreshPanel(){
+  if (panelView?.kind !== "project" || !$("#overlay").classList.contains("open")) return;
+  const p = PROJECTS.find(x => x.id === panelView.id), html = p && detailHtml(p);
+  if (!html || html === panelView.html) return;
+  const el = $("#panel"), top = el.scrollTop, had = el.contains(document.activeElement);
+  panelView.html = html; el.innerHTML = html; el.scrollTop = top;
+  if (had) el.focus({ preventScroll: true });
+}
+function detailHtml(p){
+  const pid = p.id;
   const ts = tasksOf(pid);
   const evs = EVENTS.filter(e => {
     const t = e.title.toLowerCase();
@@ -5596,10 +1783,10 @@ function openDetail(pid){
       "d1010": t.includes("10.10"), "anniversary": t.includes("30") && (t.includes("anniversary") || t.includes("ครบรอบ") || t.includes("30th")),
       "newsletter": t.includes("newsletter"), "report": e.cat === "review" })[pid];
   }).filter(e => d(e.d) >= today).slice(0, 8);
-  $("#panel").innerHTML = `
+  return `
     <button class="btn close" onclick="closePanel()">${T("✕ Close")}</button>
     <span class="tag">${esc(T(p.channel))}</span>
-    <span class="pill" style="background:${PJ_COLORS[p.status] || "var(--todo)"}">${esc(T(p.status))}</span>
+    ${p.status ? `<span class="pill" style="background:${PJ_COLORS[p.status] || "var(--todo)"}">${esc(T(p.status))}</span>` : ""}
     <h2>${esc(p.name)}</h2>
     <p>${esc(p.goal)}</p>
     <dl>
@@ -5609,15 +1796,14 @@ function openDetail(pid){
       <dt>${T("Progress")}</dt><dd>${T("{p}% ({a}/{b} tasks)", { p: progress(pid), a: ts.filter(t => t.status === "done").length, b: ts.filter(t => t.status !== "cancelled").length })}</dd>
       <dt>${T("Team")}</dt><dd>${[...new Set(ts.map(t => person(t.assignee).name))].map(esc).join(", ") || "—"}</dd>
     </dl>
-    ${p.briefUrl ? `<a class="btn primary" href="${esc(p.briefUrl)}" target="_blank" rel="noopener">${T("Open full brief ↗")}</a>` : ""}
+    ${extLink(p.briefUrl, T("Open full brief ↗"), "btn primary")}
     ${evs.length ? `<h2 style="font-size:15px">${T("Coming up in the calendar")}</h2><div class="daylist">${evs.map(e => evHtml(e, true).replace("<small>", `<small>${fmt(e.d)} · `)).join("")}</div>` : ""}
     ${ALLCOLS.map(c => {
       const g = ts.filter(t => t.status === c.key).sort((a, b) => (d(a.due) || 0) - (d(b.due) || 0));
       return g.length ? `<h2 style="font-size:15px"><span class="dot" style="background:${c.color}"></span>${c.label} (${g.length})</h2>${g.map(t => taskCard(t, false)).join("")}` : "";
     }).join("")}`;
-  showPanel();
 }
-let panelReturnFocus = null;
+let panelReturnFocus = null, panelView = null;   // panelView = what the side panel shows now: { kind: "task" | "day" | "project" }
 function showPanel(){
   if (!$("#overlay").classList.contains("open")) panelReturnFocus = document.activeElement;
   $("#overlay").classList.add("open");
@@ -5626,35 +1812,19 @@ function showPanel(){
 }
 function closePanel(){
   if (!$("#overlay").classList.contains("open")) return;
-  $("#overlay").classList.remove("open");
+  $("#overlay").classList.remove("open"); panelView = null;
   document.body.style.overflow = "";
   if (panelReturnFocus?.isConnected) panelReturnFocus.focus();
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
 }
 function route(){
   const m = location.hash.match(/^#p\/(.+)$/);
-  if (m) openDetail(decodeURIComponent(m[1]));
+  if (m && !canSee()) wantedHash = location.hash;         // opened after sign-in (openWanted), never before
+  else if (m) openDetail(decodeURIComponent(m[1]));
   else if ($("#overlay").classList.contains("open")) closePanel();
 }
 
-/* ---------- Google Sheet task loader ---------- */
-function parseCSV(text){
-  const rows = []; let row = [], cell = "", q = false;
-  for (let i = 0; i < text.length; i++){
-    const ch = text[i];
-    if (q){
-      if (ch === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else q = false; }
-      else cell += ch;
-    } else if (ch === '"') q = true;
-    else if (ch === ","){ row.push(cell); cell = ""; }
-    else if (ch === "\n" || ch === "\r"){
-      if (ch === "\r" && text[i+1] === "\n") i++;
-      row.push(cell); rows.push(row); row = []; cell = "";
-    } else cell += ch;
-  }
-  if (cell !== "" || row.length){ row.push(cell); rows.push(row); }
-  return rows.filter(r => r.some(c => c.trim() !== ""));
-}
+/* ---------- Reading task rows ---------- */
 const norm = s => String(s || "").trim().toLowerCase();
 function matchPerson(v){
   const n = norm(v); if (!n) return "";
@@ -5726,8 +1896,28 @@ function addWorkdays(from, n){
   return x;
 }
 const longDate = x => x.toLocaleDateString(LOC(), { weekday: "short", day: "numeric", month: "short" });
+/* Signed-out visitors get counts only (open tasks and next date per person) from ?action=availability: no task names.
+   While the numbers are loading or unavailable, nothing is claimed about anyone's workload (free = null). */
+const AVAIL = { people: null, state: "loading", at: 0 };
+async function loadAvailability(force = false){
+  if (canSee() || !SETTINGS.apiUrl || (!force && Date.now() - AVAIL.at < 5 * 60000)) return;
+  AVAIL.at = Date.now();
+  try {
+    const res = await fetch(SETTINGS.apiUrl + "?action=availability&cb=" + Date.now());
+    const j = await res.json();
+    if (!j.ok || !j.people) throw new Error(j.error || "no availability feed");
+    AVAIL.people = j.people; AVAIL.state = "ready";
+  } catch (e) { AVAIL.people = null; AVAIL.state = "error"; console.warn("Availability load failed:", e); }
+  if (!canSee()) updateAssign();
+}
 function availability(){
   return TEAM.filter(p => p.bookable).map(p => {
+    if (!canSee() || !hasLiveTasks){
+      const a = !canSee() && AVAIL.people?.[p.id];
+      if (!a) return { p, open: 0, free: null, late: 0, next: today, level: "unknown" };
+      const free = Math.max(0, SETTINGS.maxOpenTasks - a.open);
+      return { p, open: a.open, free, late: 0, next: free > 0 ? today : d(a.next), level: free === 0 ? "full" : free <= 3 ? "limited" : "open" };
+    }
     // Only work that is overdue or due within the horizon takes a slot, so content scheduled weeks ahead does not fill everyone up.
     const horizon = inDays(SETTINGS.slotHorizonDays);
     const open = TASKS.filter(t => t.assignee === p.id && isOpen(t) && (!d(t.due) || d(t.due) <= horizon));
@@ -5738,6 +1928,7 @@ function availability(){
   });
 }
 function availHtml(){
+  if (!hasLiveTasks) return tasksMsg();
   const cap = SETTINGS.maxOpenTasks;
   return availability().map(a => {
     const squares = Array.from({ length: cap }, (_, i) => `<i class="${i < a.open ? (a.level === "full" ? "over" : "used") : ""}"></i>`).join("");
@@ -5750,10 +1941,9 @@ function availHtml(){
   }).join("") + `<div class="note">${T("One slot = one open task that is overdue or due within the next {days} days (Tasks or Designer Automation sheet). Updates live.", { days: SETTINGS.slotHorizonDays })}</div>`;
 }
 function renderAvailability(){
-  $("#availOverview").innerHTML = availHtml();
-  $("#availRequest").innerHTML = availHtml();
+  if (canSee()) $("#availOverview").innerHTML = $("#availRequest").innerHTML = availHtml();
   updateAssign();
-  renderRecent();
+  if (canSee()) renderRecent();
 }
 // Some request types go to a different person depending on one answer (see routes in REQUEST_TYPES), e.g. product photos → designer.
 function peopleFor(type){
@@ -5765,14 +1955,14 @@ function peopleFor(type){
 }
 function pickAssignee(type){
   const av = availability();
-  const cands = peopleFor(type).map(id => av.find(a => a.p.id === id)).filter(Boolean).sort((a, b) => b.free - a.free);
+  const cands = peopleFor(type).map(id => av.find(a => a.p.id === id)).filter(Boolean).sort((a, b) => (b.free ?? 0) - (a.free ?? 0));
   return cands[0] || av[0];
 }
 function renderRecent(){
   const reqs = TASKS.filter(t => /^REQ-/.test(t.reqId || "")).slice(-8).reverse();
   const st = { todo: T("To do"), doing: T("In progress"), review: T("Review"), done: T("Done"), rework: T("Needs rework"), approval: T("Waiting approval"), ready: T("Ready"), blocked: T("Blocked"), waitinfo: T("Waiting for info"), onhold: T("On hold"), postponed: T("Postponed"), cancelled: T("Cancelled") };
   const col = Object.fromEntries(ALLCOLS.map(c => [c.key, c.color]));
-  $("#rqRecent").innerHTML = reqs.length
+  $("#rqRecent").innerHTML = !hasLiveTasks ? tasksMsg() : reqs.length
     ? reqs.map(t => `<div class="rr"><div><b>${esc(t.title)}</b><span class="sub">${esc(t.reqId)} · ${T("{d} · due {x}", { d: esc(person(t.assignee).name), x: fmt(t.due) })}</span></div><span class="rstat" style="background:${col[t.status]}">${st[t.status]}</span></div>`).join("")
     : `<div class="empty">${T("No requests yet.")}</div>`;
 }
@@ -5823,13 +2013,41 @@ let lastDesignAt = 0, designFailed = false, designError = "";
 let lastSig = null, knownKeys = new Set(), pollTimer = 0, pollFails = 0, lastLoadAt = 0;
 const taskKey = t => [t.project, t.title, t.assignee].join("|");
 /* ---------- Access: Google sign-in, marketing list only ---------- */
-const AUTH = { token: "", email: "", allowed: false, note: "" };
+const AUTH = { token: "", sub: "", email: "", allowed: false, note: "", retry: false };
+let session = 0;                                     // goes up whenever access ends, so a late answer can never put private data back
+let hadAccess = null, wantedHash = location.hash;    // where to go once access is confirmed
 const gateOn = () => !!SETTINGS.googleClientId;
 const canSee = () => !gateOn() || AUTH.allowed;
 const apiUrlFor = (action, extra) => SETTINGS.apiUrl + "?action=" + action + (extra || "") + (AUTH.token ? "&idToken=" + encodeURIComponent(AUTH.token) : "") + "&cb=" + Date.now();
-const jwtExp = t => { try { return JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).exp || 0; } catch (_) { return 0; } };
+const jwtClaims = t => { try { return JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))) || {}; } catch (_) { return {}; } };
+const jwtExp = t => jwtClaims(t).exp || 0;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const savedTab = () => { try { return sessionStorage.getItem("bg-tab") || ""; } catch (_) { return ""; } };
+const saveTab = v => { try { v ? sessionStorage.setItem("bg-tab", v) : sessionStorage.removeItem("bg-tab"); } catch (_) {} };
+/* Everything that only the marketing team may see leaves the page: memory, screen and side panel. */
+const PRIVATE_BOXES = ["#myday", "#stats", "#kpis", "#mile", "#availOverview", "#availRequest", "#rqRecent", "#workload", "#feed", "#feedWhen", "#sources", "#upcoming", "#designDrive", "#ddWhen",
+  "#projects", "#gantt", "#board", "#boardExtraWrap", "#boardSummary", "#boardNote", "#calTitle", "#calChips", "#cal", "#calNote", "#adhocView", "#sc", "#perf", "#panel", "#subline", "#liveAge", "#sourceStatus", "#toast"];
+function resetPrivate(){
+  session++;
+  closePanel(); openTaskKey = "";
+  SHEET_TASKS = []; DESIGN_TASKS = []; TASKS = []; EVENTS = []; PENDING.clear(); designCancelled = new Set();
+  lastSig = null; knownKeys = new Set(); hasLiveTasks = false; pollFails = 0; lastLoadAt = 0; lastDesignAt = 0; designFailed = false; designError = "";
+  SHEET_STATE = "loading"; SHEET_STATUS = ["Loading Tasks sheet…"]; calendarLiveAt = ""; calAt = 0; calBusy = false; shopeeAt = 0; shopeeBusy = false;
+  Object.assign(SC, { data: {}, at: {}, errs: {}, busy: false, loadedAt: "" });
+  hubClear(); dvClear();
+  PRIVATE_BOXES.forEach(s => { const el = $(s); if (el) el.innerHTML = ""; });
+  $("#toast").hidden = true; $("#fSearch").value = ""; $("#refreshBtn").disabled = false;
+}
+function openWanted(){                               // after sign-in: the shared link, else the tab this window had open, else the Overview
+  const h = wantedHash; wantedHash = "";
+  if (h === "#request"){ showTab("request"); return; }
+  showTab(savedTab() || "overview");
+  if (/^#p\//.test(h)){ if (location.hash !== h) history.replaceState(null, "", h); route(); }
+}
 function applyAccess(){
-  const ok = canSee();
+  const ok = canSee(), changed = ok !== hadAccess; hadAccess = ok;
+  if (!ok && changed) resetPrivate();
+  document.body.classList.toggle("signed-in", ok);    // printing shows every section only then
   document.querySelectorAll("#tabs button").forEach(b => { b.hidden = !ok && b.dataset.tab !== "request"; });
   ["#addTaskBtn", "#refreshBtn", "#rqAside"].forEach(s => { const el = $(s); if (el) el.hidden = !ok; });
   const bb = $("#budgetBtn"), pb = $("#planBtn");
@@ -5840,7 +2058,8 @@ function applyAccess(){
   const webAiBtn = document.querySelector('[data-tab="webai"]');
   if (webAiBtn) webAiBtn.hidden = !webAiAuthorized();
   if (!webAiAuthorized()) { if (!AUTH.allowed || !AUTH.token) webAiVerifiedToken = ""; webAiClear(); }
-  if (!ok){ try { dvClear(); } catch (_) {} showTab("request"); }
+  if (!ok){ showTab("request", true); if (changed) renderAll(); loadAvailability(); }
+  else if (changed){ renderAll(); openWanted(); }
   else if (!webAiAuthorized() && !$("#tab-webai").classList.contains("hidden")) showTab("overview");
 }
 function renderAuth(){
@@ -5850,11 +2069,13 @@ function renderAuth(){
     $("#signOutBtn").addEventListener("click", signOut);
     return;
   }
-  box.innerHTML = `<span id="gsiBtn"></span>${AUTH.note ? `<span class="msg">${esc(T(AUTH.note))}</span>` : `<span class="msg">${esc(T("Marketing team: sign in to see the dashboard"))}</span>`}`;
+  box.innerHTML = `<span id="gsiBtn"></span>${AUTH.retry ? `<button class="btn" id="retryAccess" type="button">${esc(T("Try again"))}</button>` : ""}${AUTH.note ? `<span class="msg">${esc(T(AUTH.note))}</span>` : `<span class="msg">${esc(T("Marketing team: sign in to see the dashboard"))}</span>`}`;
+  $("#retryAccess")?.addEventListener("click", verifyAccess);
   if (window.google && google.accounts && google.accounts.id) google.accounts.id.renderButton($("#gsiBtn"), { theme: "outline", size: "medium", text: "signin_with" });
 }
 function authLost(code){
-  AUTH.token = ""; AUTH.allowed = false; AUTH.email = "";
+  if (AUTH.allowed && webAiVerifiedToken !== AUTH.token) return;   // a renewed sign-in is being checked right now: this answer belongs to the old one
+  AUTH.token = ""; AUTH.sub = ""; AUTH.allowed = false; AUTH.email = ""; AUTH.retry = false;
   AUTH.note = code === "FORBIDDEN" ? "This Google account is not on the marketing list" : "Your sign-in expired. Please sign in again";
   try { sessionStorage.removeItem("bg-idt"); } catch (_) {}
   applyAccess();
@@ -5862,24 +2083,49 @@ function authLost(code){
 }
 function signOut(){
   if (window.google && google.accounts && google.accounts.id) { try { google.accounts.id.disableAutoSelect(); } catch (_) {} }
-  AUTH.token = ""; AUTH.allowed = false; AUTH.email = ""; AUTH.note = "";
+  AUTH.token = ""; AUTH.sub = ""; AUTH.allowed = false; AUTH.email = ""; AUTH.note = ""; AUTH.retry = false;
+  saveTab("");                                       // the next person on this browser starts on the Overview
   try { sessionStorage.removeItem("bg-idt"); } catch (_) {}
   applyAccess();
 }
+/* Asks the script whether this account is on the list. A slow or failed answer is tried again (3 times) before it counts as "could not check". */
+async function askAccess(token){
+  for (let i = 0; ; i++){
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 25000);
+    try {
+      const res = await fetch(apiUrlFor("whoami"), { signal: ctl.signal });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const j = await res.json();
+      if (!j.ok || typeof j.allowed !== "boolean") throw new Error(j.error || "no answer");
+      return j;
+    } catch (e) { if (i >= 2 || token !== AUTH.token) throw e; }
+    finally { clearTimeout(to); }
+    await wait(ACCESS_RETRY_MS[i]);
+    if (token !== AUTH.token) throw new Error("replaced");
+  }
+}
+const ACCESS_RETRY_MS = [1500, 4000];
 async function verifyAccess(){
-  const checkedToken = AUTH.token;
-  try {
-    const j = await (await fetch(apiUrlFor("whoami"))).json();
-    if (j.ok && j.allowed){ AUTH.allowed = true; AUTH.email = j.email || ""; AUTH.note = ""; if (checkedToken === AUTH.token) webAiVerifiedToken = checkedToken; }
-    else { AUTH.allowed = false; AUTH.email = ""; AUTH.token = ""; try { sessionStorage.removeItem("bg-idt"); } catch (_) {}
-      AUTH.note = j.configured === false ? "Access list not set up yet (admin: run setAccess in the script)" : "This Google account is not on the marketing list"; }
-  } catch (_) { AUTH.allowed = false; AUTH.note = "Could not check your access. Try again"; }
+  const checkedToken = AUTH.token; if (!checkedToken) return;
+  if (!AUTH.allowed){ AUTH.note = "Checking your access…"; AUTH.retry = false; renderAuth(); }
+  let j = null;
+  try { j = await askAccess(checkedToken); } catch (_) {}
+  if (checkedToken !== AUTH.token) return;           // a newer sign-in or a sign-out took over
+  if (!j){
+    if (AUTH.allowed){ setTimeout(() => { if (checkedToken === AUTH.token && webAiVerifiedToken !== checkedToken) verifyAccess(); }, 60000); return; }   // already confirmed for this account: keep working (the script still checks every request), look again in a minute
+    AUTH.note = "Could not check your access. Try again"; AUTH.retry = true; renderAuth(); return;
+  }
+  if (j.allowed){ AUTH.allowed = true; AUTH.sub = jwtClaims(checkedToken).sub || ""; AUTH.email = j.email || ""; AUTH.note = ""; AUTH.retry = false; webAiVerifiedToken = checkedToken; }
+  else { AUTH.allowed = false; AUTH.sub = ""; AUTH.email = ""; AUTH.token = ""; AUTH.retry = false; try { sessionStorage.removeItem("bg-idt"); } catch (_) {}
+    AUTH.note = j.configured === false ? "Access list not set up yet (admin: run setAccess in the script)" : "This Google account is not on the marketing list"; }
   applyAccess();
-  if (AUTH.allowed){ loadSheetTasks(false).then(schedulePoll); loadShopee(); loadCalendar(); loadDriveSummary(); if (scActive()) loadScore(true); }
+  if (AUTH.allowed){ loadHub(); loadSheetTasks(false).then(schedulePoll); loadShopee(); loadCalendar(); loadDriveSummary(); if (scActive()) loadScore(true); }
 }
 function onCredential(resp){
-  const nextToken = resp && resp.credential || "";
-  if (nextToken !== AUTH.token) { webAiVerifiedToken = ""; webAiClear(); }
+  const nextToken = resp && resp.credential || "", sub = jwtClaims(nextToken).sub;
+  const renewed = AUTH.allowed && !!sub && sub === AUTH.sub;      // the hourly renewal for the person already signed in: nothing closes, no draft is lost
+  if (!renewed && nextToken !== AUTH.token){ webAiVerifiedToken = ""; webAiClear(); }
+  if (!renewed && AUTH.allowed){ AUTH.allowed = false; AUTH.sub = ""; AUTH.email = ""; AUTH.token = nextToken; applyAccess(); }   // another account: close everything first
   AUTH.token = nextToken;
   try { sessionStorage.setItem("bg-idt", AUTH.token); } catch (_) {}
   verifyAccess();
@@ -5897,63 +2143,43 @@ function initAuth(){
   document.head.appendChild(s);
   setInterval(() => { if (AUTH.allowed && jwtExp(AUTH.token) - Date.now() / 1000 < 600 && window.google && google.accounts && google.accounts.id) { try { google.accounts.id.prompt(); } catch (_) {} } }, 5 * 60 * 1000);
 }
-const pollMs = () => (SETTINGS.apiUrl ? SETTINGS.pollSeconds : SETTINGS.csvPollSeconds) * 1000;
+const pollMs = () => SETTINGS.pollSeconds * 1000;
 let toastTimer = 0;
 function toast(msg){
   const el = $("#toast"); el.textContent = msg; el.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 7000);
 }
 async function fetchRows(){
-  if (SETTINGS.apiUrl){
-    const res = await fetch(apiUrlFor("tasks"));
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const j = await res.json();
-    if (!j.ok){ if (j.code === "AUTH" || j.code === "FORBIDDEN") authLost(j.code); throw new Error(j.error || "API error"); }
-    return j.rows;
-  }
-  const url = SETTINGS.tasksSheetCsv;
-  const res = await fetch(url + (url.includes("?") ? "&" : "?") + "cb=" + Date.now());
+  const res = await fetch(apiUrlFor("tasks"));
   if (!res.ok) throw new Error("HTTP " + res.status);
-  return parseCSV(await res.text());
+  const j = await res.json();
+  if (!j.ok){ if (j.code === "AUTH" || j.code === "FORBIDDEN") authLost(j.code); throw new Error(j.error || "API error"); }
+  return j.rows;
 }
-let designerVia = "";
-async function fetchDesignerTasks(){
-  if (SETTINGS.apiUrl){            // the Apps Script reads the sheet directly, so a status you just saved is already there
-    try {
-      const r = await fetch(apiUrlFor("designer"));
-      const j = r.ok ? await r.json() : null;
-      if (j && (j.code === "AUTH" || j.code === "FORBIDDEN")) authLost(j.code);
-      if (j && j.ok && Array.isArray(j.rows) && j.rows.length > 1){ designerVia = "script"; return designerRowsToTasks(j.rows); }
-    } catch (_) {}
-  }
-  if (gateOn()) throw new Error("designer feed unavailable");   // never fall back to the public CSV while the gate is on
-  designerVia = "csv";
-  const res = await fetch(SETTINGS.designerSheetCsv);
-  if (!res.ok) throw new Error("HTTP " + res.status);
-  let rows = parseCSV(await res.text());
-  for (const tab of SETTINGS.designerExtraTabs || []){          // other tabs (2027...) of the same sheet; one failing tab never hides the others
-    try {
-      const r = await fetch(`https://docs.google.com/spreadsheets/d/${SETTINGS.designerSheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tab)}`);
-      if (r.ok) rows = rows.concat(parseCSV(await r.text()).slice(1));
-    } catch (_) {}
-  }
-  return designerRowsToTasks(rows);
+async function fetchDesignerTasks(){                 // the Apps Script reads the sheet directly, so a status you just saved is already there
+  const mine = session, r = await fetch(apiUrlFor("designer"));
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const j = await r.json();
+  if (mine !== session) throw new Error("signed out");
+  if (j.code === "AUTH" || j.code === "FORBIDDEN") authLost(j.code);
+  if (!j.ok || !Array.isArray(j.rows) || j.rows.length < 2) throw new Error("designer feed unavailable");
+  return designerRowsToTasks(j.rows);
 }
 async function loadSheetTasks(manual = true){
-  if (!canSee()) return;
-  const hasDesigner = !!SETTINGS.designerSheetCsv;
-  if (!SETTINGS.apiUrl && !SETTINGS.tasksSheetCsv && !hasDesigner) return;
+  if (!canSee() || !SETTINGS.apiUrl) return;
+  const mine = session;
   if (manual){
     $("#refreshBtn").disabled = true;
     SHEET_STATE = "loading"; SHEET_STATUS = ["Refreshing tasks…"]; renderSource();
   }
   let changed = false;
   // The designer sheet is bigger and changes more slowly, so it is checked less often than the Tasks sheet.
-  const wantDesigner = hasDesigner && (manual || Date.now() - lastDesignAt >= SETTINGS.designerPollSeconds * 1000);
+  const wantDesigner = (manual || Date.now() - lastDesignAt >= SETTINGS.designerPollSeconds * 1000);
   const designerP = wantDesigner ? fetchDesignerTasks().then(v => ({ v }), e => ({ e })) : Promise.resolve(null);
   try {
-    const tasks = (SETTINGS.apiUrl || SETTINGS.tasksSheetCsv) ? rowsToTasks(await fetchRows()) : SHEET_TASKS;
+    const tasks = rowsToTasks(await fetchRows());
     const dres = await designerP;
+    if (mine !== session) return;
     if (dres?.v){ DESIGN_TASKS = dres.v; lastDesignAt = Date.now(); designFailed = false; }
     else if (dres?.e){ designFailed = true; designError = String(dres.e && dres.e.message || dres.e).slice(0, 60); lastDesignAt = Date.now(); console.warn("Designer sheet load failed:", dres.e); }
     const sig = JSON.stringify([tasks, DESIGN_TASKS]);
@@ -5968,12 +2194,13 @@ async function loadSheetTasks(manual = true){
     }
     TASKS = mergeTasks();
     hasLiveTasks = true; pollFails = 0; lastLoadAt = Date.now();
-    SHEET_STATE = SETTINGS.apiUrl ? "live" : "ok";
-    SHEET_STATUS = [SETTINGS.apiUrl ? "Live · {n} tasks · updated {t}" : "Sheet · {n} tasks · updated {t}", { n: TASKS.length, t: new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit", second: "2-digit" }) }];
+    SHEET_STATE = "live";
+    SHEET_STATUS = ["Live · {n} tasks · updated {t}", { n: TASKS.length, t: new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit", second: "2-digit" }) }];
   } catch (e) {
+    if (mine !== session) return;
     pollFails++; changed = !hasLiveTasks;
     SHEET_STATE = "error";
-    SHEET_STATUS = [hasLiveTasks ? "Connection lost · retrying, showing last loaded tasks" : "Sheet unavailable · showing saved tasks"];
+    SHEET_STATUS = [hasLiveTasks ? "Connection lost · retrying, showing last loaded tasks" : "Tasks could not be loaded · retrying"];
     console.warn("Task load failed:", e);
   }
   $("#refreshBtn").disabled = false;
@@ -5982,24 +2209,17 @@ async function loadSheetTasks(manual = true){
 function schedulePoll(){
   clearTimeout(pollTimer);
   const wait = Math.min(pollMs() * 2 ** Math.min(pollFails, 4), 300000);
-  pollTimer = setTimeout(async () => { if (!document.hidden) await loadSheetTasks(false); loadShopee(); loadCalendar(); schedulePoll(); }, wait);
+  pollTimer = setTimeout(async () => { if (!document.hidden) await loadSheetTasks(false); loadShopee(); loadCalendar(); loadAvailability(); if (HUB.state === "error") loadHub(); schedulePoll(); }, wait);
 }
 function renderSource(){
   const el = $("#sourceStatus");
-  el.textContent = T(...SHEET_STATUS) + (SETTINGS.designerSheetCsv && designFailed && SHEET_STATE !== "error" ? T(" · designer sheet unavailable") + (designError ? " (" + designError + ")" : "") : "");
+  el.textContent = T(...SHEET_STATUS) + (designFailed && SHEET_STATE !== "error" ? T(" · designer sheet unavailable") + (designError ? " (" + designError + ")" : "") : "");
   el.className = `source-chip ${SHEET_STATE}`;
 }
-/* ---------- Live Shopee numbers (Shopee Performance Database, published CSV tabs) ---------- */
+/* ---------- Live Shopee numbers (Shopee Performance Database, read by the Apps Script) ---------- */
 const csvNum = v => { const n = parseFloat(String(v ?? "").replace(/[\u0e3f,\s]/g, "").replace(/\u2212/g, "-")); return isNaN(n) ? 0 : n; };
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const csvObjects = rows => { const h = rows[0].map(x => x.trim()); return rows.slice(1).filter(r => r.some(c => c && c.trim())).map(r => Object.fromEntries(h.map((k, i) => [k, r[i] ?? ""]))); };
-async function fetchCsvRows(url){
-  const res = await fetch(url + "&cb=" + Date.now());
-  if (!res.ok) throw new Error("HTTP " + res.status);
-  const rows = parseCSV(await res.text());
-  if (!rows.length) throw new Error("Empty CSV");
-  return csvObjects(rows);
-}
 function applyShopee(daily, ads, cash){
   // Daily rows can repeat when two imports overlap, so keep one row per date.
   const byDate = new Map(); daily.forEach(r => { if (r.Date) byDate.set(r.Date.trim(), r); });
@@ -6008,8 +2228,8 @@ function applyShopee(daily, ads, cash){
     m.sales += csvNum(r["Confirmed Sales"]); m.orders += csvNum(r["Confirmed Orders"]); months.set(ym, m); });
   const liveMonths = [...months.entries()].sort().map(([ym, v]) => ({ m: MON[+ym.slice(5, 7) - 1], ym, sales: v.sales, orders: v.orders }));
   if (!liveMonths.length) throw new Error("No daily rows");
-  const firstLive = liveMonths[0].m;
-  const keep = PERF.shopeeMonthly.slice(0, PERF.shopeeMonthly.findIndex(x => x.m === firstLive) >= 0 ? PERF.shopeeMonthly.findIndex(x => x.m === firstLive) : PERF.shopeeMonthly.length);
+  const firstLive = liveMonths[0].m, saved = HUB.perf.shopeeMonthly || [];   // months before the live sheet starts come from the saved figures
+  const cutAt = saved.findIndex(x => x.m === firstLive), keep = saved.slice(0, cutAt >= 0 ? cutAt : saved.length);
   PERF.shopeeMonthly = [...keep, ...liveMonths];
 
   const curYm = iso(today).slice(0, 7), adMonths = new Map();
@@ -6022,71 +2242,78 @@ function applyShopee(daily, ads, cash){
 
   const c = cash.at(-1);
   if (c){ const end = (c.Period.match(/(\d{4})-(\d{2})-\d{2}\s*$/) || [])[2];
-    PERF.augCash = { m: end ? MON[+end - 1] : PERF.augCash.m, settled: csvNum(c["Settled Product Amount"]), fees: Math.abs(csvNum(c["Core Shopee Fees ex Ad Wallet"])),
+    PERF.augCash = { m: end ? MON[+end - 1] : PERF.augCash?.m || "", settled: csvNum(c["Settled Product Amount"]), fees: Math.abs(csvNum(c["Core Shopee Fees ex Ad Wallet"])),
       voucher: Math.abs(csvNum(c["Seller Voucher Cost"])), netCash: csvNum(c["Net Cash Received"]), adSpend: csvNum(c["Calendar-Month Ad Spend"]) }; }
   PERF.shopeeLive = new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" });
 }
-function applyLeads(rows){
-  // Summary tab layout: "label,value" pairs in columns A–B and D–E.
-  const kv = {}; rows.forEach(r => { [[0, 1], [3, 4]].forEach(([k, v]) => { if (r[k] && r[v] !== undefined) kv[r[k].trim().toLowerCase()] = r[v]; }); });
-  const total = csvNum(kv["total leads"]);
-  if (!total) throw new Error("Lead summary not found");
-  const q = csvNum(kv["qualified leads (a/b)"]);
-  PERF.leads = { total, line: 0, web: 0, graded: q, gradeB: q, quotes: csvNum(kv["quotes sent"]), won: csvNum(kv["won deals"]), slaOverdue: csvNum(kv["open sla overdue"]) };
-  PERF.leadsLive = true;
-}
-async function loadLeads(){
-  try {
-    const res = await fetch(SETTINGS.leadsSummaryCsv + "&cb=" + Date.now());
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    applyLeads(parseCSV(await res.text()));
-    renderOverview(); renderKpis(); renderPerf();
-  } catch (e) { console.warn("Lead summary load failed:", e); }
-}
 let shopeeAt = 0, shopeeBusy = false;
-let shopeeViaScript = false;
 async function loadShopee(force = false){
-  const every = (shopeeViaScript ? 60 : SETTINGS.shopeePollSeconds) * 1000;
-  if (!canSee() || shopeeBusy || (!SETTINGS.shopeeDailyCsv && !SETTINGS.apiUrl) || (!force && Date.now() - shopeeAt < every)) return;
-  shopeeBusy = true; shopeeAt = Date.now();
+  if (!canSee() || shopeeBusy || !SETTINGS.apiUrl || (!force && Date.now() - shopeeAt < 60000)) return;
+  shopeeBusy = true; shopeeAt = Date.now(); const mine = session;
   try {
-    let daily, ads, cash; shopeeViaScript = false;
-    if (SETTINGS.apiUrl) {
-      // Preferred: the script reads the Shopee sheet directly (about a minute old at most). The published CSV below is the fallback.
-      try {
-        const d = await scGet("shopee"), rows = a => csvObjects((a || []).map(r => r.map(c => c == null ? "" : String(c))));
-        if (!Array.isArray(d.daily) || d.daily.length < 2) throw new Error("empty daily tab");
-        daily = rows(d.daily); ads = rows(d.ads); cash = rows(d.cash); shopeeViaScript = true; SC.shopeeSrc = "live feed";
-      } catch (e) { console.warn("Shopee script feed failed, using the published CSV:", e); }
-    }
-    if (!shopeeViaScript) {
-      if (gateOn() || !SETTINGS.shopeeDailyCsv) throw new Error("no Shopee source");   // no public CSV fallback while the gate is on
-      [daily, ads, cash] = await Promise.all([fetchCsvRows(SETTINGS.shopeeDailyCsv), fetchCsvRows(SETTINGS.shopeeAdsCsv), fetchCsvRows(SETTINGS.shopeeCashCsv)]);
-      SC.shopeeSrc = "live sheet";
-    }
-    applyShopee(daily, ads, cash);
+    const x = await scGet("shopee"), rows = a => a && a.length ? csvObjects(a.map(r => r.map(c => c == null ? "" : String(c)))) : [];
+    if (mine !== session) return;
+    if (!Array.isArray(x.daily) || x.daily.length < 2) throw new Error("empty daily tab");
+    const live = [rows(x.daily), rows(x.ads), rows(x.cash)];
+    applyShopee(...live); HUB.shopee = live; SC.shopeeSrc = "live feed";
     renderOverview(); renderKpis(); renderPerf(); if (scActive()) renderScore();
   } catch (e) { console.warn("Shopee sheet load failed:", e); }
-  if (SETTINGS.leadsSummaryCsv && !gateOn()) loadLeads();
-  shopeeBusy = false;
+  finally { if (mine === session) shopeeBusy = false; }
+}
+
+/* ---------- Private content: saved figures, project details, links (Apps Script ?action=hub, signed-in marketing accounts only) ---------- */
+const HUB = { state: "loading", asOf: "", perf: {}, shopee: null, th: [] };   // state: loading | ready | missing | error
+const hubMsg = () => T({ loading: "Loading…", ready: "Nothing saved here yet.", error: "Could not load the saved figures. Press Refresh now to try again.",
+  missing: "The saved figures and project details are not set up yet (admin: see “Private dashboard content” in apps-script/SETUP.md)." }[HUB.state]);
+async function loadHub(){
+  if (!canSee() || !SETTINGS.apiUrl) return;
+  const mine = session;
+  try {
+    const j = await (await fetch(apiUrlFor("hub"))).json();
+    if (mine !== session) return;
+    if (j.code === "AUTH" || j.code === "FORBIDDEN"){ authLost(j.code); return; }
+    if (j.ok && j.hub) applyHub(j.hub);
+    else HUB.state = ["NOHUB", "NOGATE"].includes(j.code) || j.error === "Unknown action" ? "missing" : "error";
+  } catch (e) { if (mine !== session) return; if (HUB.state !== "ready") HUB.state = "error"; console.warn("Private content load failed:", e); }
+  renderAll();
+}
+function applyHub(x){
+  hubClear(true);
+  HUB.state = "ready"; HUB.asOf = x.asOf || ""; HUB.perf = x.perf || {};
+  Object.assign(LINKS, x.links); FEED.push(...(x.feed || [])); MILESTONES.push(...(x.milestones || []));
+  Object.entries(x.th || {}).forEach(([k, v]) => { if (!Object.hasOwn(TH, k)){ TH[k] = v; HUB.th.push(k); } });
+  PROJECTS.forEach(p => { const q = x.projects?.[p.id] || {}; PROJECT_PRIVATE.forEach(k => { if (q[k]) p[k] = q[k]; }); p.en.goal = q.goal; });
+  const { shopeeMonthly = [], shopeeAds = [], augCash = null, meta = null, leads = null, content = null } = HUB.perf;
+  Object.assign(PERF, { shopeeMonthly, shopeeAds, augCash, meta, leads, content });
+  if (HUB.shopee) applyShopee(...HUB.shopee);          // live numbers that arrived first stay on top of the saved ones
+  localize(); fillFilters();
+}
+function hubClear(keepLive){
+  const live = keepLive ? HUB.shopee : null;
+  HUB.th.forEach(k => { delete TH[k]; });
+  Object.assign(HUB, { state: "loading", asOf: "", perf: {}, shopee: live, th: [] });
+  Object.keys(LINKS).forEach(k => { delete LINKS[k]; }); FEED.length = 0; MILESTONES.length = 0;
+  PROJECTS.forEach(p => { PROJECT_PRIVATE.forEach(k => { delete p[k]; }); if (p.en) p.en.goal = undefined; });
+  PERF = emptyPerf();
 }
 
 /* ---------- Live calendar (Apps Script feed from natthanicha's Google Calendar) ---------- */
 let calAt = 0, calBusy = false;
 async function loadCalendar(force = false){
   if (!canSee() || !SETTINGS.apiUrl || calBusy || (!force && Date.now() - calAt < SETTINGS.calendarPollSeconds * 1000)) return;
-  calBusy = true; calAt = Date.now();
+  calBusy = true; calAt = Date.now(); const mine = session;
   try {
     const res = await fetch(apiUrlFor("calendar"));
     if (!res.ok) throw new Error("HTTP " + res.status);
     const j = await res.json();
+    if (mine !== session) return;
     if (j.code === "AUTH" || j.code === "FORBIDDEN") authLost(j.code);
     if (!j.ok || !Array.isArray(j.events)) throw new Error(j.error || "calendar feed not available");
     EVENTS = j.events.filter(e => e && /^\d{4}-\d{2}-\d{2}$/.test(e.d) && e.title);
     calendarLiveAt = new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" });
     renderCalendar(); renderAll();
   } catch (e) { console.warn("Calendar feed load failed:", e); }
-  calBusy = false;
+  finally { if (mine === session) calBusy = false; }
 }
 
 /* ---------- Scorecard: every performance number on one page (script feeds: leads, fbleads, ecom, shopee) ---------- */
@@ -6102,11 +2329,12 @@ const SC_PILLARS = ["B2B Demand Generation", "Brand Trust & Differentiation", "P
 const scYears = () => [...new Set([today.getFullYear(), 2027])].sort();
 const scActive = () => !$("#tab-scorecard").classList.contains("hidden");
 async function scGet(action, extra){
-  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 25000);
+  const mine = session, ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 25000);
   try {
     const res = await fetch(apiUrlFor(action, extra), { signal: ctl.signal });
     if (!res.ok) throw new Error("HTTP " + res.status);
     const j = await res.json();
+    if (mine !== session) throw new Error("signed out");
     if (j.code === "AUTH" || j.code === "FORBIDDEN") authLost(j.code);
     if (!j.ok || !j.data) throw new Error(j.error || "feed not available (redeploy the script)");
     return j.data;
@@ -6115,9 +2343,10 @@ async function scGet(action, extra){
 async function loadScore(force = false){
   if (!canSee() || !SETTINGS.apiUrl || SC.busy) return;
   if (!force && SC.loadedAt && Date.now() - SC.loadedAt < 45000) return;
-  SC.busy = true; SC.year ||= today.getFullYear();
+  SC.busy = true; SC.year ||= today.getFullYear(); const mine = session;
   const jobs = [["leads", "&year=" + SC.year], ["fbleads", ""], ["ecom", ""]];
   const res = await Promise.allSettled(jobs.map(([a, x]) => scGet(a, x)));
+  if (mine !== session) return;
   res.forEach((r, i) => {
     const k = jobs[i][0];
     if (r.status === "fulfilled") { SC.data[k] = r.value; SC.errs[k] = ""; SC.at[k] = new Date(); }
@@ -6246,14 +2475,16 @@ function renderScore(){
 setInterval(() => { if (!document.hidden && scActive()) { loadScore(false); loadShopee(); } }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && scActive()) loadScore(false); });
 
+const NOTE_PUBLIC = "Requests go straight to the marketing team. The dashboard itself is for the marketing team only.";
 function renderAll(){
-  if (typeof scActive === "function" && scActive()) renderScore();
+  if (!canSee()){ $("#footNote").textContent = T(NOTE_PUBLIC); renderAvailability(); return; }   // signed out: nothing private is drawn, not even in hidden sections
+  if (scActive()) renderScore();
   renderSource();
-  $("#footNote").textContent = calendarLiveAt ? T("Tasks, designer work, Calendar, Shopee and leads update live. Drive links, Meta and content numbers are a 30 Sep 2026 snapshot.") : T("Tasks, designer work, Shopee and leads update live. The calendar is a saved copy from 27 Oct 2026; Drive links, Meta and content numbers are a 30 Sep 2026 snapshot.");
-  $("#calNote").textContent = (calendarLiveAt ? T("Calendar: live from Google Calendar · {t} Bangkok", { t: calendarLiveAt }) : T("Calendar: saved copy from {d}. The live feed is not connected yet.", { d: fmt(SETTINGS.calendarUpdated) })) + " · " + T("Select a day to see its events.");
-  $("#subline").textContent = calendarLiveAt ? T("{n} total tasks · {p} projects · Calendar, Shopee & leads live · Meta & content snapshot {d}", { n: TASKS.length, p: PROJECTS.length, d: fmt(SETTINGS.lastUpdated) }) : T("{n} total tasks · {p} projects · Shopee & leads live · Calendar saved copy {c} · Meta & content snapshot {d}", { n: TASKS.length, p: PROJECTS.length, c: fmt(SETTINGS.calendarUpdated), d: fmt(SETTINGS.lastUpdated) });
-  renderOverview(); renderKpis(); renderMilestones(); renderProjects(); renderGantt(); renderBoard(); renderCalendar(); renderAdhoc(); renderPerf(); renderAvailability();
-  if (location.hash) route();
+  $("#footNote").textContent = calendarLiveAt && HUB.asOf ? T("Tasks, designer work, Calendar, Shopee and leads update live. Drive links, Meta and content numbers are a 30 Sep 2026 snapshot.") : "";
+  $("#calNote").textContent = (calendarLiveAt ? T("Calendar: live from Google Calendar · {t} Bangkok", { t: calendarLiveAt }) : T("Calendar: not loaded yet.")) + " · " + T("Select a day to see its events.");
+  $("#subline").textContent = calendarLiveAt && HUB.asOf ? T("{n} total tasks · {p} projects · Calendar, Shopee & leads live · Meta & content snapshot {d}", { n: TASKS.length, p: PROJECTS.length, d: fmt(HUB.asOf) }) : "";
+  renderOverview(); renderKpis(); renderMilestones(); renderProjects(); renderGantt(); renderBoard(); renderCalendar(); renderAdhoc(); renderPerf(); renderAvailability(); renderDriveCards();
+  refreshPanel();
 }
 
 function fillSelect(sel, items){
@@ -6263,7 +2494,7 @@ function fillSelect(sel, items){
   sel.value = keep;
 }
 function fillFilters(){
-  fillSelect($("#pjStatus"), [...new Set(PROJECTS.map(p => p.status))].map(s => [s, T(s)]));
+  fillSelect($("#pjStatus"), [...new Set(PROJECTS.map(p => p.status).filter(Boolean))].map(s => [s, T(s)]));
   fillSelect($("#pjChannel"), [...new Set(PROJECTS.map(p => p.channel))].map(s => [s, T(s)]));
   fillSelect($("#fPerson"), TEAM.map(p => [p.id, p.name]));
   $("#fPerson").value = WHO;
@@ -6317,12 +2548,11 @@ function setLang(l){
   buildForm(); restoreForm(snap); renderExtra(); restoreForm(snap); updateAssign();
   renderAll();
   $("#webAiStatus").textContent = "";
-  if (DV.summary) renderDriveCards();
   if (DV.idx) renderDriveIndex();
   if (lastDone && !$("#rqDone").classList.contains("hidden")) showDone(...lastDone);
 }
 
-function showTab(name){
+function showTab(name, forced = false){       // forced = sent to the request form because access is not confirmed; the address and the remembered tab stay as they were
   if (!canSee() && name !== "request") name = "request";
   if (name === "webai" && !webAiAuthorized()) name = canSee() ? "overview" : "request";
   document.querySelectorAll("#tabs button").forEach(x => {
@@ -6331,8 +2561,10 @@ function showTab(name){
     if (on) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current");
   });
   ["overview", "scorecard", "projects", "board", "calendar", "request", "adhoc", "performance", "drive", "webai"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== name));
+  if (canSee() && !forced) saveTab(name);
   if (name === "scorecard") { renderScore(); loadScore(false); }
   if (name === "drive") loadDriveIndex();
+  if (forced) return;
   if (name === "request" && location.hash !== "#request") history.replaceState(null, "", "#request");
   else if (name !== "request" && location.hash === "#request") history.replaceState(null, "", location.pathname + location.search);
   window.scrollTo({ top: 0 });
@@ -6401,19 +2633,25 @@ const dvGB = b => Math.round(b / 1073741824).toLocaleString("en-US") + " GB";
 const dvDate = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString(LANG === "th" ? "th-TH-u-ca-gregory" : "en-GB", { day: "numeric", month: "short", year: "numeric" }); };
 const dvAgeDays = iso => Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
 function dvClear(){   // on sign-out: forget the file list so the next person on this browser has to sign in for it
-  DV.summary = null; DV.idx = null; DV.lowPath = null;
+  DV.summary = null; DV.idx = null; DV.lowPath = null; DV.loading = null; DV.asked = false; DV.filter = "all";
+  ["#dvChips"].forEach(s => { const el = $(s); if (el) el.innerHTML = ""; }); if ($("#dvQ")) $("#dvQ").value = "";
   const b = $("#dvBody"); if (b) b.innerHTML = `<div class="card empty" id="dvMsg">${esc(T("Loading the table of contents…"))}</div>`;
   const w = $("#dvWhen"); if (w) w.textContent = "";
 }
 
 async function loadDriveSummary(){
+  const mine = session;
   try {
     const j = await (await fetch(apiUrlFor("drive"))).json();
-    if (j.ok && j.summary){ DV.summary = j.summary; renderDriveCards(); }
+    if (mine !== session) return;
+    if (j.ok && j.summary) DV.summary = j.summary;
   } catch (_) {}
+  if (mine !== session) return;
+  DV.asked = true; renderDriveCards();
 }
 function renderDriveCards(){
-  const s = DV.summary, box = $("#designDrive"); if (!s || !box) return;
+  const s = DV.summary, box = $("#designDrive"); if (!box) return;
+  if (!s){ box.innerHTML = `<div class="card empty">${esc(T(DV.asked ? "Storage numbers are not available right now." : "Loading…"))}</div>`; $("#ddWhen").textContent = ""; return; }
   const used = s.diskTotal - s.diskFree, pct = Math.round(used / s.diskTotal * 100), share = Math.round(s.designBytes / used * 100);
   const top = s.top || [], big = top[0] || ["", 0], rest = top.slice(1, 3).map(t => `${esc(t[0])} ${dvGB(t[1])}`).join(" · ");
   box.innerHTML = `
@@ -6433,9 +2671,11 @@ async function loadDriveIndex(){
   if (DV.loading) return DV.loading;
   const msg = t => { const m = $("#dvMsg"); if (m) m.textContent = T(t); };
   if (typeof DecompressionStream === "undefined"){ msg("This browser is too old to show the table of contents. Please update Chrome, Edge or Safari."); return; }
+  const mine = session;
   DV.loading = (async () => {
     try {
       const j = await (await fetch(apiUrlFor("driveindex"))).json();
+      if (mine !== session) return;
       if (!j.ok){
         if (j.code === "AUTH" || j.code === "FORBIDDEN"){ authLost(j.code); return; }
         msg(j.code === "NOSCAN" ? "No scan has been uploaded yet. The weekly scan on the office PC fills this in."
@@ -6445,12 +2685,13 @@ async function loadDriveIndex(){
       }
       const bin = Uint8Array.from(atob(j.data), c => c.charCodeAt(0));
       const text = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+      if (mine !== session) return;
       DV.idx = JSON.parse(text);
       const F = DV.idx.f, rel = dvRel;
       DV.lowPath = F.map((f, i) => i ? rel(i).join(" › ").toLowerCase() : "");
       renderDriveIndex();
-    } catch (e) { msg("Could not load the table of contents. Try again later."); }
-    finally { DV.loading = null; }
+    } catch (e) { if (mine === session) msg("Could not load the table of contents. Try again later."); }
+    finally { if (mine === session) DV.loading = null; }
   })();
   return DV.loading;
 }
@@ -6620,8 +2861,8 @@ function updateAssign(){
   const dl = d($("#c_deadline")?.value);
   const tight = dl && dl < earliest;
   box.className = "assign" + (tight || a.level === "full" ? " warnc" : "");
-  box.innerHTML = `<b>${T("Will be assigned to {n}", { n: esc(a.p.name) })}</b> (${esc(a.p.role)}) · ${T("{f} of {c} slots free", { f: a.free, c: SETTINGS.maxOpenTasks })}${a.level === "full" ? T(" — currently at capacity, so your request is queued") : ""}.<br>
-    ${T("Usual turnaround {n} working days · realistic delivery from {d}", { n: t.lead, d: `<b>${longDate(earliest)}</b>` })}${LANG === "en" ? "." : ""}${tight ? `<br><b>${T("Your date is earlier than that.")}</b> ${T("Choose a later date, or mark the request Urgent and explain why.")}` : ""}`;
+  box.innerHTML = `<b>${T("Will be assigned to {n}", { n: esc(a.p.name) })}</b> (${esc(a.p.role)})${a.free === null ? "" : " · " + T("{f} of {c} slots free", { f: a.free, c: SETTINGS.maxOpenTasks })}${a.level === "full" ? T(" — currently at capacity, so your request is queued") : ""}.<br>
+    ${T("Usual turnaround {n} working days · realistic delivery from {d}", { n: t.lead, d: `<b>${longDate(earliest)}</b>` })}${LANG === "en" ? "." : ""}${a.free !== null ? "" : `<br>${T(AVAIL.state === "error" || canSee() ? "Current workload could not be checked, so the team may suggest another date." : "Checking the team's current workload…")}`}${tight ? `<br><b>${T("Your date is earlier than that.")}</b> ${T("Choose a later date, or mark the request Urgent and explain why.")}` : ""}`;
 }
 function collectRequest(){
   const errors = [];
@@ -6688,8 +2929,7 @@ async function submitRequest(e){
     const task = { project: "adhoc", title: p.title, assignee: p.assigneeId, status: "todo", due: p.deadline, priority: p.priority,
       src: `${j.id} · ${p.type.label}`, adhoc: true, requester: `${p.requester.name} (${p.requester.dept})`, hours: p.estHours,
       affects: p.affects ? [p.affects] : [], reqId: j.id };
-    knownKeys.add(taskKey(task)); TASKS = [...TASKS, task];
-    renderAll();
+    if (canSee()){ knownKeys.add(taskKey(task)); TASKS = [...TASKS, task]; renderAll(); } else loadAvailability(true);
     lastDone = [j, p, res.a];
     rqClientId = "";
     showDone(j, p, res.a);
@@ -6705,7 +2945,7 @@ function showDone(j, p, a){
   const done = $("#rqDone"); done.classList.remove("hidden");
   done.innerHTML = `<div class="done"><div class="ok" aria-hidden="true">✓</div><h3>${T("Request sent")}</h3>
     <div class="rid">${esc(j.id)}</div>
-    <p>${T("Assigned to <b>{n}</b> · needed by <b>{d}</b> · {f} slot(s) were free.", { n: esc(j.assigneeName), d: fmt(p.deadline), f: a.free })}</p>
+    <p>${T(a.free === null ? "Assigned to <b>{n}</b> · needed by <b>{d}</b>." : "Assigned to <b>{n}</b> · needed by <b>{d}</b> · {f} slot(s) were free.", { n: esc(j.assigneeName), d: fmt(p.deadline), f: a.free })}</p>
     <p class="sub">${j.emailed
       ? T("{n} has been emailed, with the Marketing Manager and marketing@bagglove.com copied, and the whole team notified. A confirmation is on its way to {e}.", { n: esc(j.assigneeName), e: esc(p.requester.email) })
       : T("<b>Your request is saved and visible on the Task board, but the email could not be sent</b> ({m}). Please also write to marketing@bagglove.com quoting {i}.", { m: esc(j.emailError || T("unknown error")), i: esc(j.id) })}</p>
@@ -6790,7 +3030,7 @@ function init(){
     try { localStorage.setItem("dashboard-theme", r.dataset.theme); } catch (_) {}
   });
   try { const saved = localStorage.getItem("dashboard-theme"); if (["light", "dark"].includes(saved)) document.documentElement.dataset.theme = saved; } catch (_) {}
-  $("#refreshBtn").addEventListener("click", () => { loadSheetTasks(true); loadShopee(true); loadCalendar(true); if (scActive()) loadScore(true); });
+  $("#refreshBtn").addEventListener("click", () => { loadSheetTasks(true); loadShopee(true); loadCalendar(true); if (HUB.state !== "ready") loadHub(); if (scActive()) loadScore(true); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastLoadAt > pollMs()) loadSheetTasks(false).then(schedulePoll); });
   initRequestForm();
   initWebAi();
@@ -6798,12 +3038,9 @@ function init(){
   window.addEventListener("hashchange", route);
 
   applyStatic(); updateAssign();
-  initAuth();
-  renderAll(); route();
-  if (location.hash === "#request") showTab("request");
-  loadSheetTasks(false).then(schedulePoll);
-  loadShopee();
-  loadCalendar();
+  initAuth();                                        // draws the page: the request form only, until access is confirmed
+  schedulePoll();
+  if (!gateOn()){ loadHub(); loadSheetTasks(false).then(schedulePoll); loadShopee(); loadCalendar(); }
 }
 init();
 </script>

@@ -34,10 +34,11 @@ const CONFIG = {
   PEOPLE: {
     nat:     { name: 'Natthanicha',     email: 'natthanicha@bagglove.com' },
     prateap: { name: 'Prateap',         email: 'prateap@bagglove.com' },
-    creator: { name: 'Content Creator', email: 'marketing@bagglove.com' }   // open role: use the shared inbox until someone is hired
+    creator: { name: 'Content Creator', email: 'marketing@bagglove.com', aliases: ['Arkom', 'Creator'] }   // open role: use the shared inbox until someone is hired
   },
 
   RATE_LIMIT_PER_HOUR: 10,       // per requester email
+  SLOT_HORIZON_DAYS: 14,         // same as SETTINGS.slotHorizonDays in index.html: a task counts when it is overdue or due within this many days
 
   // Designer Automation sheet: Tasks rows that have a "Designer ID" take their Status from it (see syncFromDesigner).
   DESIGNER_SHEET_ID: '1VZjyodbbljTgY38JZPLnzcvxsmlD-sE0BCpBxEbDaCw',
@@ -67,7 +68,7 @@ const CONFIG = {
   }
 };
 
-const SCRIPT_VERSION = '2026-12-17b';   // shown by ?action=health so you can tell which version is deployed
+const SCRIPT_VERSION = '2026-12-25a';   // shown by ?action=health so you can tell which version is deployed
 const SYNC_BUDGET_MS = 240000;          // a sync run stops after 4 minutes; the next run carries on
 const BACKUP_KEEP = 7;                  // daily "Backup yyyy-MM-dd" copies of the Tasks tab that are kept
 const LOG_KEEP = 300;                   // rows kept in the Sync log / Audit log tabs
@@ -107,6 +108,7 @@ function doGet(e) {
   try {
     if (action === 'ping') return json_({ ok: true, time: new Date().toISOString() });
     if (action === 'whoami') return json_(whoami_(e));
+    if (action === 'availability') return json_({ ok: true, people: availability_() });   // public on purpose: counts for the request form, no task names
     const gate = accessCheck_(e, action);                                     // everything below needs a Google sign-in on the marketing list (once setAccess() has been run)
     if (!gate.ok) return json_({ ok: false, code: gate.code, error: gate.error });
     if (action === 'calendar') return json_({ ok: true, events: calendarRows_(), serverTime: new Date().toISOString() });
@@ -116,6 +118,7 @@ function doGet(e) {
     if (action === 'tasks') return json_({ ok: true, rows: taskRows_(), serverTime: new Date().toISOString() });
     if (action === 'drive') return json_({ ok: true, summary: driveSummary_(), serverTime: new Date().toISOString() });
     if (action === 'driveindex') return json_(driveIndex_());
+    if (action === 'hub') return json_(hub_());
     return json_({ ok: false, error: 'Unknown action' });
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message || err) });
@@ -162,6 +165,54 @@ function taskRows_() {
 }
 
 
+
+/* ---------------- free slots for the public request form ---------------- */
+
+/**
+ * How busy each person is: { nat: { open: 3, next: '2027-01-05' }, ... }. Counts and one date per person, never a task name.
+ * Same rules as availability() in index.html: a linked Tasks row follows the designer sheet, designer tasks that are not in Tasks yet
+ * count too, and only work that is overdue, undated or due within SLOT_HORIZON_DAYS takes a slot.
+ */
+function availability_() {
+  return perfCached_('availability', 60, function () {
+    const today = perfToday_(), limit = new Date(Date.parse(today + 'T00:00:00Z') + CONFIG.SLOT_HORIZON_DAYS * 86400000).toISOString().slice(0, 10);
+    const lower = function (v) { return String(v == null ? '' : v).trim().toLowerCase(); };
+    const ids = {}, out = {};
+    Object.keys(CONFIG.PEOPLE).forEach(function (id) {
+      const p = CONFIG.PEOPLE[id]; out[id] = { open: 0, next: '' };
+      [id, p.name].concat(p.aliases || []).forEach(function (n) { ids[lower(n)] = id; });
+    });
+    const add = function (who, due) {
+      const o = out[ids[lower(who)]]; if (!o || (due && due > limit)) return;
+      o.open++;
+      if (due && due >= today && (!o.next || due < o.next)) o.next = due;
+    };
+
+    const design = {}, cancelled = {};
+    const feed = designerFeed_();                                // Task_ID, Publish_Date, Design_Due, Campaign, Content, Designer, Status, Priority
+    feed.slice(1).forEach(function (r) {
+      const id = String(r[0]).trim(), publish = perfDate_(r[1]), status = designerStatusToTask_(r[6]);
+      if (status === 'Cancelled') { cancelled[id] = true; return; }
+      if (!String(r[4]).trim() || !publish || publish < CONFIG.DESIGNER_FROM) return;
+      design[id] = { who: r[5], due: perfDate_(r[2]), done: status === 'Done' };
+    });
+
+    const rows = taskRows_(), head = (rows[0] || []).map(lower), linked = {};
+    const C = { title: colIdx_(head, 'task'), who: colIdx_(head, 'assignee'), status: colIdx_(head, 'status'), due: colIdx_(head, 'due'), notes: colIdx_(head, 'notes'), did: colIdx_(head, 'designer id') };
+    if (C.title < 0 || C.who < 0 || C.status < 0 || C.due < 0) throw new Error('Tasks tab layout not recognised');
+    const closed = ['done', 'complete', 'completed', 'published', 'เสร็จ', 'cancelled', 'canceled', 'cancel', 'ยกเลิก'];
+    rows.slice(1).forEach(function (r) {
+      if (!String(r[C.title]).trim()) return;
+      const did = C.did >= 0 ? String(r[C.did]).trim() : '';
+      if (did) linked[did] = true;
+      if (did && cancelled[did]) return;
+      const isClosed = did && design[did] ? design[did].done : closed.indexOf(lower(r[C.status])) >= 0 || (C.notes >= 0 && /^cancelled\b/i.test(String(r[C.notes]).trim()));
+      if (!isClosed) add(r[C.who], perfDate_(r[C.due]));
+    });
+    Object.keys(design).forEach(function (id) { if (!linked[id] && !design[id].done) add(design[id].who, design[id].due); });
+    return out;
+  });
+}
 
 /* ---------------- email when a status changes ---------------- */
 
@@ -1146,6 +1197,11 @@ function healthReport_(detail) {
     if (days > 9) throw new Error('last scan ' + days + ' days ago - check last-run.log on the office PC');
     return 'last scan ' + days + ' day(s) ago';
   });
+  run('Private dashboard content (HUB_FILE)', function () {
+    const h = hub_(); if (!h.ok) throw new Error(h.error);
+    return Object.keys(h.hub.projects || {}).length + ' projects, figures from ' + (h.hub.asOf || '?');
+  });
+  run('Free slots for the request form', function () { return Object.keys(availability_()).length + ' people'; });
   run('Lead file readable (KPI + lead tracking)', function () { const t = perfTable_(PERF_CFG.LEADS_SHEET_ID, PERF_CFG.LEADS_TAB); return t.rows.length + ' rows'; });
   run('Email automation / Facebook lead file readable', function () { const t = perfTable_(PERF_CFG.EMAIL_SHEET_ID, 'Meta Sources'); return t.rows.length + ' Facebook lead rows'; });
   run('E-commerce tracker readable', function () { const t = perfTable_(PERF_CFG.ECOM_SHEET_ID, 'Promotions'); return t.rows.length + ' promotion rows'; });
@@ -1771,7 +1827,7 @@ function perfAction_(action, p) {
    (never in the code, because this file is in a public repository). Visitors who are not on the list get nothing
    except the Request form, which stays public (it posts to doPost, not to these feeds).
    Until setAccess() has been run nothing changes: the feeds stay open, and ?action=health shows a failed check. */
-const ACCESS_PROTECTED = { tasks: 1, designer: 1, calendar: 1, leads: 1, fbleads: 1, ecom: 1, shopee: 1, drive: 1, driveindex: 1 };
+const ACCESS_PROTECTED = { tasks: 1, designer: 1, calendar: 1, leads: 1, fbleads: 1, ecom: 1, shopee: 1, drive: 1, driveindex: 1, hub: 1 };
 
 /** Run once from the Apps Script editor. Paste your values below IN THE EDITOR ONLY, and do not commit them. */
 function setAccess() {
@@ -1794,7 +1850,8 @@ function accessConfig_() {
   const emails = String(list).toLowerCase().split(/[\s,;]+/).filter(Boolean);
   return emails.length ? { clientId: id, emails: emails } : null;
 }
-/** Returns the verified, lower-cased e-mail of a Google ID token, or '' when it is missing, forged, expired or issued for another app. */
+/** Returns the verified, lower-cased e-mail of a Google ID token, or '' when it is missing, forged, expired or issued for another app.
+    Throws when Google could not be asked, so no data is returned in that case either. */
 function verifyIdToken_(token, cfg) {
   token = String(token || '').trim();
   if (!token || token.length > 4096) return '';
@@ -1804,9 +1861,11 @@ function verifyIdToken_(token, cfg) {
   let j;
   try {
     const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(token), { muteHttpExceptions: true });
-    if (res.getResponseCode() !== 200) return '';
+    const code = res.getResponseCode();
+    if (code === 429 || code >= 500) throw new Error('HTTP ' + code);
+    if (code !== 200) return '';                                            // Google says the token is not valid
     j = JSON.parse(res.getContentText());
-  } catch (_) { return ''; }
+  } catch (err) { throw new Error('Could not check the sign-in with Google. Try again.'); }   // a hiccup is not a refusal: the dashboard tries again instead of signing the person out
   const exp = Number(j.exp) || 0, okIss = j.iss === 'accounts.google.com' || j.iss === 'https://accounts.google.com';
   if (j.aud !== cfg.clientId || !okIss || String(j.email_verified) !== 'true' || !j.email || exp * 1000 <= Date.now() + 5000) return '';
   const email = String(j.email).toLowerCase();
@@ -1862,6 +1921,18 @@ function driveIndex_() {
   const s = driveSummary_(), f = driveIndexFile_();
   if (!s || !f) return { ok: false, code: 'NOSCAN', error: 'No scan uploaded yet' };
   return { ok: true, scannedAt: s.scannedAt, data: f.getBlob().getDataAsString() };
+}
+
+/* ================= Private dashboard content =================
+   Saved figures, project details, document links and key dates that must not be in the public page. They live in one JSON file in the
+   deployer's Google Drive; Script property HUB_FILE holds its link or ID. Served only to signed-in people on the marketing list. */
+function hub_() {
+  if (!accessConfig_()) return { ok: false, code: 'NOGATE', error: 'Turn on access control (setAccess) before private content can be shown' };
+  const ref = String(PropertiesService.getScriptProperties().getProperty('HUB_FILE') || '').trim();
+  if (!ref) return { ok: false, code: 'NOHUB', error: 'HUB_FILE is not set in Script properties' };
+  const id = (ref.match(/[-\w]{25,}/) || [])[0];
+  if (!id) throw new Error('HUB_FILE is not a Google Drive link or file ID');
+  return { ok: true, hub: JSON.parse(DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8')) };
 }
 
 /** Tells the dashboard whether the signed-in visitor may see the data. Returns only the visitor's own e-mail. */

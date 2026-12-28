@@ -1,3 +1,29 @@
+# Dashboard handoff — 28 December 2026 (2027 projects)
+
+Branch: `claude/projects-2027`, based on `main` (b425e17). Not merged.
+
+## What changed
+- `index.html`: 13 new project entries in `PROJECTS` (names, channel, owner only): the 2027 Master Plan, four Q1 plans (B2B leads, lead data, sales tools, campaign plan), Q2, Q3 and Q4, and five running workstreams (Facebook ads 2027, LINE OA 2027, Shopee storefront 2027, Woon's Lens 2027, special days and holiday notices 2027). Thai names and channels added to `TH`.
+- Planning-only projects have `kind: "internal"` and are left out of the public request form's "related project" list. The five workstreams stay on it.
+- Status, dates, goals, approvers and brief links are **not** in the repository. They are in a separate private file that the owner uploads to Drive (see below).
+- Tests: `tests/projects-2027.test.cjs` (6 tests, synthetic data). Four fail on the previous page and pass here.
+
+## Owner steps
+1. Replace the private JSON on Drive with the new `dashboard-private-content-2027.json` (same file, edited in place, or upload and update the `HUB_FILE` property). It keeps every earlier entry and adds the 13 projects, their Thai strings and four 2027 milestones.
+2. Keep that file Restricted. Never commit it (`.gitignore` covers `dashboard-private-content*.json`).
+3. Merge this branch. The 2026 projects stay listed as "Past end date".
+
+## Tests run
+- `node --test tests/*.test.cjs`: 52 passed. Syntax check of the page script, `git diff --check`.
+- Headless Chromium with mocked feeds and a faked date of 28 December 2026: 24 project cards, the 13 new ones as Planning or In progress, the request form lists no planning-only project, no page errors. Real Google sign-in and live sheets not exercised.
+
+## Open
+- Task rows in the Tasks sheet still name the 2026 projects; set the Project column to the new names for 2027 work.
+- Q2 to Q4 entries come from the master plan only. Detailed dates need their own briefs.
+- The Facebook ads round dates beyond January to March differ between draft versions of the ad calendar deck, so only January (4 Jan), February (1 Feb) and the March opening are used in the plan text.
+
+---
+
 # Dashboard handoff — 25 December 2026 (third branch: before January)
 
 Branch: `claude/before-january`, based on `claude/medium-fixes` (84fcbc8), which is based on `claude/sign-in-and-high-fixes`. Not merged, not deployed. **This branch changes `apps-script/Code.gs` (script version still `2026-12-25a`; deploy it as a new version) and `index.html`.**

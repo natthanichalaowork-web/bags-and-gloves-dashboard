@@ -712,7 +712,21 @@ const PROJECTS = [
   { id: "anniversary", kind: "adhoc", name: "30th Anniversary", channel: "Corporate", owner: "nat" },
   { id: "newsletter", kind: "adhoc", name: "Internal newsletter — Issue 07", channel: "Internal", owner: "nat" },
   { id: "lead-engine", name: "Lead engine Phase 1 — LINE OA + website", channel: "CRM", owner: "nat" },
-  { id: "report", name: "E-commerce performance reporting", channel: "Reporting", owner: "nat" }
+  { id: "report", name: "E-commerce performance reporting", channel: "Reporting", owner: "nat" },
+  /* 2027. kind "internal" = planning work: shown to the team, never offered on the public request form. */
+  { id: "m2027", kind: "internal", name: "2027 Marketing Master Plan", channel: "Strategy", owner: "nat" },
+  { id: "q1-b2b", kind: "internal", name: "Q1 2027 — B2B leads", channel: "Leads", owner: "nat" },
+  { id: "q1-data", kind: "internal", name: "Q1 2027 — Lead data", channel: "CRM", owner: "nat" },
+  { id: "q1-tools", kind: "internal", name: "Q1 2027 — Sales tools", channel: "Sales tools", owner: "nat" },
+  { id: "q1-camp", kind: "internal", name: "Q1 2027 — Campaign plan", channel: "Campaigns", owner: "nat" },
+  { id: "q2-2027", kind: "internal", name: "Q2 2027 — Demand generation", channel: "Strategy", owner: "nat" },
+  { id: "q3-2027", kind: "internal", name: "Q3 2027 — Optimisation & scaling", channel: "Strategy", owner: "nat" },
+  { id: "q4-2027", kind: "internal", name: "Q4 2027 — Revenue & consolidation", channel: "Strategy", owner: "nat" },
+  { id: "fb-ads-2027", name: "Facebook ads 2027 — monthly rounds", channel: "Meta Ads", owner: "nat" },
+  { id: "line-2027", name: "LINE OA 2027 — broadcasts & rich menu", channel: "LINE OA", owner: "nat" },
+  { id: "shopee-2027", name: "Shopee storefront 2027 — full rebuild", channel: "Marketplace", owner: "nat" },
+  { id: "woon-2027", name: "Woon's Lens 2027 — CEO branding Q1", channel: "Social", owner: "nat" },
+  { id: "days-2027", name: "Special days & holiday notices 2027", channel: "Social", owner: "nat" }
 ];
 const PROJECT_PRIVATE = ["status", "start", "due", "approver", "goal", "briefUrl"];
 
@@ -861,6 +875,13 @@ try {
   LANG = ["en", "th"].includes(saved) ? saved : (/^th/i.test(navigator.language || "") ? "th" : "en");
 } catch (_) {}
 const TH = {
+  "2027 Marketing Master Plan": "แผนการตลาดหลัก 2027", "Q1 2027 — B2B leads": "Q1 2027 — ลีด B2B", "Q1 2027 — Lead data": "Q1 2027 — ข้อมูลลีด",
+  "Q1 2027 — Sales tools": "Q1 2027 — เครื่องมือสนับสนุนการขาย", "Q1 2027 — Campaign plan": "Q1 2027 — แผนแคมเปญ",
+  "Q2 2027 — Demand generation": "Q2 2027 — สร้างดีมานด์", "Q3 2027 — Optimisation & scaling": "Q3 2027 — ปรับปรุงและขยายผล",
+  "Q4 2027 — Revenue & consolidation": "Q4 2027 — รายได้และสรุปผล", "Facebook ads 2027 — monthly rounds": "โฆษณา Facebook 2027 — รอบรายเดือน",
+  "LINE OA 2027 — broadcasts & rich menu": "LINE OA 2027 — บรอดแคสต์และ Rich Menu", "Shopee storefront 2027 — full rebuild": "หน้าร้าน Shopee 2027 — ทำใหม่ทั้งหน้า",
+  "Woon's Lens 2027 — CEO branding Q1": "Woon's Lens 2027 — แบรนด์ผู้บริหาร Q1", "Special days & holiday notices 2027": "วันสำคัญและประกาศวันหยุด 2027",
+  "Strategy": "กลยุทธ์", "Leads": "ลีด", "Sales tools": "เครื่องมือขาย", "Campaigns": "แคมเปญ", "Marketplace": "มาร์เก็ตเพลส",
   "{p}% vs {pm} · {x}× {j}": "{p}% เทียบ {pm} · {x}× ของ {j}",
   "Past end date": "เลยวันสิ้นสุดแล้ว", "{n} past their end date": "{n} โปรเจกต์เลยวันสิ้นสุดแล้ว",
   "Target {t} · {n} so far in {m}": "เป้าหมาย {t} · {m} สะสม {n} ราย", "Target {t} · scored when the month is complete": "เป้าหมาย {t} · ให้คะแนนเมื่อเดือนสิ้นสุด",
@@ -2924,7 +2945,7 @@ function buildForm(){
         <label><input type="radio" name="urgency" value="standard" checked> ${T("Standard")}</label>
         <label><input type="radio" name="urgency" value="urgent"> ${T("Urgent")}</label></div></fieldset></div>
       ${fieldHtml({ id: "reason", label: "Why is it urgent?", type: "textarea", wide: true, placeholder: "Required for urgent requests: what happens if it is late?" }, "c_")}
-      <div class="fld wide" data-fid="c_related"><label for="c_related">${T("Does this affect a running marketing project? (optional)")}</label><select id="c_related"><option value="">${T("No / not sure")}</option>${PROJECTS.filter(p => p.kind !== "adhoc").map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select>
+      <div class="fld wide" data-fid="c_related"><label for="c_related">${T("Does this affect a running marketing project? (optional)")}</label><select id="c_related"><option value="">${T("No / not sure")}</option>${PROJECTS.filter(p => p.kind !== "adhoc" && p.kind !== "internal").map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select>
         <div class="help">${T("Helps the team see what a request will delay.")}</div></div>
     </div></fieldset>
     <fieldset class="fs"><legend>${T("5 · References and approval")}</legend><div class="fgrid">
